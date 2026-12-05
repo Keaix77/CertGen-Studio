@@ -31,6 +31,14 @@ async function readBody(request) {
 }
 
 function isChatMessage(message) {
+  if (message?.role === 'tool') {
+    return typeof message.tool_call_id === 'string' && Boolean(message.tool_call_id) && typeof message.content === 'string';
+  }
+  if (message?.role === 'assistant' && Array.isArray(message.tool_calls)) {
+    return (message.content === null || typeof message.content === 'string') && message.tool_calls.length > 0 &&
+      message.tool_calls.every(call => typeof call?.id === 'string' && Boolean(call.id) && call.type === 'function' &&
+        typeof call.function?.name === 'string' && typeof call.function?.arguments === 'string');
+  }
   return ['system', 'user', 'assistant'].includes(message?.role) &&
     (typeof message.content === 'string' || (message.role === 'user' && Array.isArray(message.content) &&
       message.content.length > 0 && message.content.length <= 4 &&
@@ -48,24 +56,36 @@ function claudeMessageContent(content) {
   });
 }
 
-function upstreamRequest(site, messages, maxTokens, env) {
+function upstreamRequest(site, messages, maxTokens, env, tools) {
   const headers = { 'Content-Type': 'application/json' };
   const { provider, key, model } = site;
   if (provider === 'claude') {
     headers['x-api-key'] = key;
     headers['anthropic-version'] = '2023-06-01';
     if (env.ANTHROPIC_WORKSPACE_ID) headers['anthropic-workspace-id'] = String(env.ANTHROPIC_WORKSPACE_ID);
-    return { headers, body: {
-      model, max_tokens: maxTokens,
-      system: messages.filter(message => message.role === 'system').map(message => message.content).join('\n'),
-      messages: messages.filter(message => message.role !== 'system').map(message => ({
-        role: message.role, content: claudeMessageContent(message.content)
-      }))
-    } };
+    const body = { model, max_tokens: maxTokens, messages: [] };
+    const system = messages.filter(message => message.role === 'system').map(message => message.content).join('\n');
+    if (system) body.system = system;
+    if (tools) body.tools = tools.map(({ function: tool }) => ({
+      name: tool.name, description: tool.description, input_schema: tool.parameters
+    }));
+    for (const message of messages.filter(message => message.role !== 'system')) {
+      if (message.role === 'tool') {
+        const block = { type: 'tool_result', tool_use_id: message.tool_call_id, content: message.content };
+        const last = body.messages.at(-1);
+        if (last?.role === 'user' && last.content?.[0]?.type === 'tool_result') last.content.push(block);
+        else body.messages.push({ role: 'user', content: [block] });
+      } else {
+        body.messages.push({ role: message.role, content: message.claude_content || claudeMessageContent(message.content) });
+      }
+    }
+    return { headers, body };
   }
   if (provider === 'azure') headers['api-key'] = key;
   else headers.Authorization = 'Bearer ' + key;
   const body = { model, messages, max_tokens: maxTokens };
+  if (tools) body.tools = tools;
+  body.messages = messages.map(({ claude_content, ...message }) => message);
   const connectionCheck = messages.length === 1 && messages[0].role === 'user' &&
     messages[0].content === 'Reply OK.' && maxTokens <= 256;
   const groqThinking = provider === 'groq' && /^openai\/gpt-oss-/.test(model);
@@ -92,16 +112,33 @@ export async function onRequest({ request, env }) {
   } catch (error) {
     return error instanceof RangeError ? failure(413, error.message) : failure(400, '请求格式错误');
   }
-  if (!Array.isArray(data?.messages) || !data.messages.length || data.messages.length > 32 ||
+  if (!Array.isArray(data?.messages) || !data.messages.length || data.messages.length > 96 ||
       !data.messages.every(isChatMessage) || !data.messages.some(message => message.role === 'user')) {
     return failure(400, '消息格式错误');
   }
+  const tools = data.tools;
+  if (tools !== undefined && (!Array.isArray(tools) || tools.length !== 1 ||
+      tools[0]?.type !== 'function' || tools[0].function?.name !== 'certgen_workspace' ||
+      typeof tools[0].function.description !== 'string' || tools[0].function.parameters?.type !== 'object')) {
+    return failure(400, '工具格式错误');
+  }
   const requested = data.max_completion_tokens ?? data.max_tokens;
   const maxTokens = Number.isInteger(requested) ? Math.max(1, Math.min(4096, requested)) : 1800;
-  const messages = data.messages.map(({ role, content }) => ({ role, content }));
+  const messages = data.messages.map(message => {
+    const { role, content, tool_call_id, tool_calls, reasoning_content, claude_content } = message;
+    if (role === 'tool') return { role, content, tool_call_id };
+    if (role === 'assistant' && tool_calls) {
+      return { role, content, tool_calls,
+        ...(typeof reasoning_content === 'string' && { reasoning_content }),
+        ...(Array.isArray(claude_content) && claude_content.every(block =>
+          ['text', 'tool_use', 'thinking', 'redacted_thinking'].includes(block?.type)) && { claude_content })
+      };
+    }
+    return { role, content };
+  });
   let upstream;
   try {
-    upstream = upstreamRequest(site, messages, maxTokens, env);
+    upstream = upstreamRequest(site, messages, maxTokens, env, tools);
   } catch (error) {
     return failure(415, error.message);
   }
@@ -126,8 +163,12 @@ export async function onRequest({ request, env }) {
       if (!Array.isArray(data?.content)) return failure(502, '模型回复格式有误');
       const content = data.content.filter(part => part?.type === 'text' && typeof part.text === 'string')
         .map(part => part.text).join('\n');
+      const calls = data.content.filter(part => part?.type === 'tool_use' && typeof part.id === 'string').map(part => ({
+        id: part.id, type: 'function', function: { name: part.name, arguments: JSON.stringify(part.input) }
+      }));
       return Response.json({ choices: [{
-        message: data.stop_reason === 'refusal' ? { refusal: content } : { content },
+        message: data.stop_reason === 'refusal' ? { refusal: content } : calls.length
+          ? { content, tool_calls: calls, claude_content: data.content } : { content },
         finish_reason: data.stop_reason === 'max_tokens' ? 'length' : (data.stop_reason === 'refusal' ? 'refusal' : 'stop')
       }] }, { headers: { 'Cache-Control': 'no-store' } });
     }
