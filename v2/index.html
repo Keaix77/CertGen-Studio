@@ -9,8 +9,7 @@
     <link rel="icon" type="image/png" sizes="180x180" media="(pointer: coarse)" href="./apple-touch-icon.png?v=6">
     <script>
         // 在页面渲染前设置主题：URL hash（分享链接）优先，其次本地存档。
-        // 编解码只有这一份 —— 主脚本里的 setTheme / loadSavedTheme 直接复用 window.ThemeCodec，
-        // 以前这三处各写一遍「light / dark / light-pink」的解析与拼装，改一处忘两处就漂移。
+        // 首屏初始化和主题切换共用 ThemeCodec。
         (function() {
             // @testable:begin theme
             var KEY = 'appTheme';
@@ -6884,9 +6883,7 @@ input:focus, select:focus, textarea:focus {
 
         // ====================== 有趣的文案库 ======================
         // ====================== 自定义下拉：一套实现 ======================
-        // 页面里有 4 个外观相同的下拉（图片格式、质量、厂商、模型），以前每个都自带一套
-        // 开合/选中/改标签的逻辑，连"关闭其它下拉"那句都复制了 4 遍。行为一改就得改四处。
-        // 现在只有 Dropdown 这一个实现，各处只声明"我有哪些选项"。
+        // 下拉菜单共用 Dropdown 的开合、选中和标签更新。
         // @testable:begin dropdown
         var Dropdown = {
             setOpen: function (wrap, open) {
@@ -7321,8 +7318,7 @@ input:focus, select:focus, textarea:focus {
         // 位置永远存「原图像素」。要显示到屏幕上要乘两个因子：
         //   预览画布 ÷ 原图 = previewScale（手机小屏会把预览降采样）
         //   屏幕 CSS ÷ 预览画布 = scaleRatio（画布被 CSS 缩放）
-        // 以前 6 处各自写着 `x * _ps * scaleRatio`，顺序写反就错一个数量级，
-        // 拖拽不跟手、热区偏移都是这么来的。现在只允许通过 Coord 换算。
+        // 拖动位置和文字热区统一通过 Coord 换算。
         // @testable:begin coords
         var Coord = {
             previewScale: 1,   // 原图 → 预览画布
@@ -7362,8 +7358,7 @@ input:focus, select:focus, textarea:focus {
         let styleState = { bold: false, italic: false };
         var _canvasFontRestored = false; // 是否从存档里恢复过画布字号（只在初始化时用）
 
-        // 输出设置（图片格式 / 质量）的唯一真相源：以前是 window._imgType / window._quality 两个全局，
-        // 一旦某处忘了同步就会出现「界面选 png、导出却是 jpg」。
+        // 格式选择器、画质和导出读取同一份设置。
         var renderSettings = { type: 'jpeg', quality: '1.0' };
 
         // 样式开关的唯一写入口：模型与按钮态必须同时改，否则存档 true 而按钮没亮。
@@ -8202,9 +8197,7 @@ input:focus, select:focus, textarea:focus {
 
         // @testable:begin names
         // ————————————————————————————————————————————————————————————————
-        // 名单域：什么算「一个名字」、什么算「机构名」、什么算「序号碎片」，
-        // 只在这里定义。以前这些判断散在 cleanName / looksLikeNameList / 循环里的
-        // 三条正则里，改一条规则得先搜遍全文确认还有没有第二份。
+        // 集中定义姓名、机构名称和编号片段的识别规则。
         var NameRules = {
             // 机构/班级尾缀：「三年二班 王小明」不该被空格拆开
             ORG_TAIL: /(年级|班|组|队|科|部|室|处|中心|公司|协会|学院)$/,
@@ -8219,8 +8212,7 @@ input:focus, select:focus, textarea:focus {
             isPersonLike: function (s) { return String(s).trim().length >= 2 && NameRules.PERSON_LIKE.test(String(s).trim()); }
         };
 
-        // 解析结果是一个「名单」，不是裸数组：重名数、是否被截断、每行产出几个名字，
-        // 都是名单自己的属性。以前调用方要自己记住 names 和 dupes 谁先算、截断发生在前还是后。
+        // 保存解析后的名单、逐行数量、重名与截断信息。
         function ParsedNames() {
             this.names = [];
             this.lineCounts = [];
@@ -8359,9 +8351,7 @@ input:focus, select:focus, textarea:focus {
                 for (var p = 0; p < parts.length; p++) {
                     var nm = cleanName(parts[p]);
                     if (!nm) continue;
-                    // 「2、李四」会先被顿号拆成「2」「李四」：纯数字片段只有在**后面紧跟着一个名字**
-                    // 时才是序号。以前不看上下文，凡是 1~3 位纯数字一律丢掉，于是直接输入「111」
-                    // 会被当成序号，画布上什么都不显示，敲到第 4 位（1111）才冒出来。
+                    // 编号片段仅在同一行紧跟姓名时移除，单独输入的数字仍是有效名称。
                     if (NameRules.isOrdinalFragment(nm) && p + 1 < parts.length) {
                         var next = cleanName(parts[p + 1]);
                         if (next && !NameRules.isOrdinalFragment(next)) continue;
@@ -10358,8 +10348,7 @@ window.addEventListener("blur", endDrag);
             StatusManager.log(dark ? '深色模式已打开。' : '浅色模式已打开。', 'success');
         };
         // ====================== 事件委托（主界面） ======================
-        // 以前 49 处内联 on*="…"：字符串里的函数名是隐式的全局约定，改名或包 IIFE 就会静默失效，
-        // 也没法加 CSP。现在 HTML 只留 data-act-<事件>="动作名"，动作表在这里，改名只改一处。
+        // 主界面通过 data-act 属性将控件绑定到动作表。
         var MAIN_ACTIONS = {
             // 换颜色时保持当前的日/夜模式：以前这里读 el.dataset.mode（按钮上写死 light），
             // 结果是切到夜间再点任何主题都会被拉回白天，闪一下眼。
@@ -13976,7 +13965,7 @@ function showCopyTip(text = '已复制') {
 }
 
         // ====================== 聊天面板启动（由页面底部唯一的 boot 调用） ======================
-        // 以前这些语句直接躺在脚本顶层：加载即发请求、即改 DOM，先后顺序靠「谁先被解析到」的隐含契约。
+        // 由页面启动入口初始化聊天面板。
         function kkdw_init() {
     renderVendorOptions();
     var panel = document.getElementById('chatPanel');
