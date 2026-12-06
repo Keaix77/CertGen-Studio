@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./apple-touch-icon.png" width="112" height="112" alt="CertGen Studio 图标">
+  <img src="../docs/images/certgen-readme-icon.svg" width="112" height="112" alt="CertGen Studio 图标">
 </p>
 
 <h1 align="center">CertGen Studio v2</h1>
