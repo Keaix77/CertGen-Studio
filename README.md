@@ -1,22 +1,24 @@
 <p align="center">
-  <img src="./v2/apple-touch-icon.png" width="72" height="72" alt="CertGen Studio 图标">
+  <img src="./v2/apple-touch-icon.png" width="112" height="112" alt="CertGen Studio 图标">
 </p>
 
 <h1 align="center">CertGen Studio</h1>
 
-<p align="center"><strong>一张模板，一份名单，做出一批奖状。</strong><br>统一排版、逐张微调，按模板原尺寸导出。</p>
+<p align="center"><strong>一张模板，一份名单，一批奖状。</strong></p>
+
+<p align="center">统一排版，逐张校对。长名称可以单独微调，成品按模板原尺寸导出。<br>连接小助手后，也可以让它找到姓名横线，为整批文字对齐。</p>
 
 <p align="center">
-  <a href="./v2/"><img alt="版本 v2 持续维护" src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v2%20%E6%8C%81%E7%BB%AD%E7%BB%B4%E6%8A%A4-6D4CA0?style=flat-square"></a>
-  <a href="#批量制作"><img alt="排版 统一与单张" src="https://img.shields.io/badge/%E6%8E%92%E7%89%88-%E7%BB%9F%E4%B8%80%E4%B8%8E%E5%8D%95%E5%BC%A0-2F6872?style=flat-square"></a>
-  <a href="#小助手"><img alt="小助手 批量对齐" src="https://img.shields.io/badge/%E5%B0%8F%E5%8A%A9%E6%89%8B-%E6%89%B9%E9%87%8F%E5%AF%B9%E9%BD%90-4B5874?style=flat-square"></a>
+  <a href="./v2/"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v2%20%E6%8C%81%E7%BB%AD%E7%BB%B4%E6%8A%A4-644B9B?style=flat" alt="版本 · v2 持续维护"></a>
+  <a href="#本地运行与部署"><img src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C-%E6%B5%8F%E8%A7%88%E5%99%A8-32677A?style=flat" alt="运行 · 浏览器"></a>
+  <a href="#批量制作"><img src="https://img.shields.io/badge/%E5%AF%BC%E5%87%BA-%E5%9B%BE%E7%89%87%E4%B8%8E%20ZIP-4D576D?style=flat" alt="导出 · 图片与 ZIP"></a>
 </p>
 
 <p align="center">
-  <a href="https://keaix7.pages.dev/">打开在线版 ↗</a> &nbsp;·&nbsp; <a href="#批量制作">快速上手</a> &nbsp;·&nbsp; <a href="#本地运行与部署">本地运行与部署</a> &nbsp;·&nbsp; <a href="#版本与文档">版本手册</a>
+  <a href="https://keaix7.pages.dev/"><strong>打开在线版 ↗</strong></a> &nbsp;·&nbsp; <a href="#批量制作"><strong>批量制作</strong></a> &nbsp;·&nbsp; <a href="#本地运行与部署"><strong>本地运行与部署</strong></a> &nbsp;·&nbsp; <a href="#版本与文档"><strong>版本手册</strong></a>
 </p>
 
----
+<br>
 
 ## 工作区预览
 

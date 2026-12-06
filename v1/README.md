@@ -1,17 +1,24 @@
+<p align="center">
+  <img src="../v2/apple-touch-icon.png" width="112" height="112" alt="CertGen Studio 图标">
+</p>
+
 <h1 align="center">CertGen Studio v1</h1>
 
-<p align="center"><strong>初代奖状生成器</strong><br>整批统一排版，逐张预览，导出图片或 ZIP。</p>
+<p align="center"><strong>给整份名单做一批奖状。</strong></p>
+
+<p align="center">同一张模板套用统一排版，逐张预览后导出图片或 ZIP。<br>这是初代版本，旧站仍可在线使用。</p>
 
 <p align="center">
-  <a href="#用途"><img alt="版本 v1 已停止维护" src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1%20%E5%B7%B2%E5%81%9C%E6%AD%A2%E7%BB%B4%E6%8A%A4-555E72?style=flat-square"></a>
-  <a href="https://certgen-studio.pages.dev/"><img alt="在线 旧版可用" src="https://img.shields.io/badge/%E5%9C%A8%E7%BA%BF-%E6%97%A7%E7%89%88%E5%8F%AF%E7%94%A8-316D66?style=flat-square"></a>
+  <a href="#用途"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v1%20%E5%81%9C%E6%AD%A2%E7%BB%B4%E6%8A%A4-4D576D?style=flat" alt="版本 · v1 停止维护"></a>
+  <a href="#本地运行"><img src="https://img.shields.io/badge/%E8%BF%90%E8%A1%8C-%E6%B5%8F%E8%A7%88%E5%99%A8-32677A?style=flat" alt="运行 · 浏览器"></a>
+  <a href="#使用"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%9B%BE%E7%89%87%E4%B8%8E%20ZIP-4D576D?style=flat" alt="下载 · 图片与 ZIP"></a>
 </p>
 
 <p align="center">
-  <a href="https://certgen-studio.pages.dev/">打开旧版 ↗</a> &nbsp;·&nbsp; <a href="#本地运行">本地运行</a> &nbsp;·&nbsp; <a href="#使用">使用</a> &nbsp;·&nbsp; <a href="#部署">部署</a> &nbsp;·&nbsp; <a href="../">项目首页</a>
+  <a href="https://certgen-studio.pages.dev/"><strong>打开旧版 ↗</strong></a> &nbsp;·&nbsp; <a href="#本地运行"><strong>本地运行</strong></a> &nbsp;·&nbsp; <a href="#使用"><strong>使用指南</strong></a> &nbsp;·&nbsp; <a href="#部署"><strong>部署</strong></a> &nbsp;·&nbsp; <a href="../"><strong>项目首页</strong></a>
 </p>
 
----
+<br>
 
 ## 用途
 
