@@ -8402,6 +8402,8 @@ input:focus, select:focus, textarea:focus {
 
         function csvNameRows(text) {
             var s = String(text == null ? '' : text).replace(/^\uFEFF/, '');
+            const declared = /^sep=([,;\t]) *(?:\r\n?|\n|$)/i.exec(s);
+            if (declared) return parseCsvRows(s.slice(declared[0].length), declared[1]);
             var delimiter = ',', bestScore = -1;
             [',', '\t', ';'].forEach(function (candidate) {
                 var sample = parseCsvRows(s, candidate, 20);
@@ -8913,10 +8915,15 @@ input:focus, select:focus, textarea:focus {
                 }
                 if (isDragging) endDrag();
                 stopKeyMove();
-                clearCardPositions();
-                dom.nameText.value = serialized;
+                const previousNames = previewNames();
+                const sameRoster = previousNames.length === info.names.length &&
+                    previousNames.every((name, index) => name === info.names[index]);
+                if (!sameRoster) {
+                    clearCardPositions();
+                    previewIndex = 0;
+                }
+                if (dom.nameText.value !== serialized) dom.nameText.value = serialized;
                 loggedNamesText = dom.nameText.value;
-                previewIndex = 0;
                 _cacheRaw = null;
                 updatePreviewNav();
                 refreshText();
@@ -8929,7 +8936,7 @@ input:focus, select:focus, textarea:focus {
                 if (info.truncated) StatusManager.log('名单超过 '+NAME_LIMIT+' 个，只保留前 '+NAME_LIMIT+' 个', 'warning');
             } catch (err) {
                 if (importId !== namesImportId) return;
-                const detail = err instanceof Error && /^(?:名单文本|表格超过|CSV 最后|文件不是有效|Office 文档|文档解包|工作表超过)/.test(err.message)
+                const detail = err instanceof Error && /^(?:名单文本|表格超过|CSV 最后|文件不是有效|Office 文档|文档解包|工作表超过|没有可见工作表)/.test(err.message)
                     ? err.message : '无法读取「' + file.name + '」。请重试或另存为 TXT、CSV。';
                 StatusManager.setState('名单读取失败', 'error', '导入', detail);
             }
@@ -10726,6 +10733,14 @@ window.addEventListener("blur", endDrag);
                         if (Object.keys(updated).length) state.overrides.set(key, updated);
                         else state.overrides.delete(key);
                     }
+                } else {
+                    for (const [key, override] of state.overrides) {
+                        const updated = { ...override };
+                        for (const [field, value] of Object.entries(sharedPatch)) {
+                            if (value !== state.shared[field]) updated[field] ??= state.shared[field];
+                        }
+                        state.overrides.set(key, updated);
+                    }
                 }
                 Object.assign(state.shared, sharedPatch);
                 state.editKey = null;
@@ -10751,6 +10766,14 @@ window.addEventListener("blur", endDrag);
                 left: Number.isFinite(metric.actualBoundingBoxLeft) ? metric.actualBoundingBoxLeft : metric.width / 2,
                 right: Number.isFinite(metric.actualBoundingBoxRight) ? metric.actualBoundingBoxRight : metric.width / 2
             };
+        }
+
+        function assistantInkClipsCanvas(x, y, style, metric, ink) {
+            const ascent = Number.isFinite(metric.actualBoundingBoxAscent) ? metric.actualBoundingBoxAscent : style.canvasSize / 2;
+            const descent = Number.isFinite(metric.actualBoundingBoxDescent) ? metric.actualBoundingBoxDescent : style.canvasSize / 2;
+            const baseline = y - glyphOffsetFor(style);
+            return x - ink.left < -0.5 || x + ink.right > template.width + 0.5 ||
+                baseline - ascent < -0.5 || baseline + descent > template.height + 0.5;
         }
 
         function assistantPageList(pages) {
@@ -10829,10 +10852,27 @@ window.addEventListener("blur", endDrag);
                 finish();
             }
             const rows = Array.from({ length: height }, () => []);
+            const sameStroke = (first, second) => {
+                const left = Math.max(first.left, second.left), right = Math.min(first.right, second.right);
+                const span = right - left + 1;
+                if (span < .8 * Math.min(first.right - first.left + 1, second.right - second.left + 1)) return false;
+                if (Math.abs(first.y - second.y) <= 3) return true;
+                const top = Math.min(first.y, second.y), bottom = Math.max(first.y, second.y);
+                const before = Math.max(0, top - 4), after = Math.min(height - 1, bottom + 4);
+                for (let y = top + 1; y < bottom; y++) {
+                    let darkSamples = 0;
+                    for (let part = 1; part <= 4; part++) {
+                        const x = Math.floor(left + span * part / 5) * 4;
+                        const point = y * rowBytes + x;
+                        if (Math.min(distance(point, before * rowBytes + x), distance(point, after * rowBytes + x)) >= 18) darkSamples++;
+                    }
+                    if (darkSamples < 3) return false;
+                }
+                return true;
+            };
             const distinct = candidates.sort((a, b) => b.score - a.score).filter(line => {
-                for (let row = Math.max(0, line.y - 3); row <= Math.min(height - 1, line.y + 3); row++) {
-                    const sameLine = rows[row].find(other => Math.min(line.right, other.right) - Math.max(line.left, other.left) + 1 >=
-                        .8 * Math.min(line.right - line.left + 1, other.right - other.left + 1));
+                for (let row = Math.max(0, line.y - 8); row <= Math.min(height - 1, line.y + 8); row++) {
+                    const sameLine = rows[row].find(other => sameStroke(line, other));
                     if (sameLine) {
                         sameLine.top = Math.min(sameLine.top, line.y);
                         return false;
@@ -10946,10 +10986,9 @@ window.addEventListener("blur", endDrag);
                 if (inspect) {
                     const metric = measureAt(style.fontSize);
                     const ink = assistantInkBounds(metric);
-                    if (style.x - ink.left < left - 0.5 || style.x + ink.right > right + 0.5) widePages.push(index + 1);
-                    const baseline = style.y - glyphOffsetFor({ ...style, canvasSize: fontSizeForTemplate(style.fontSize) });
-                    if (baseline - metric.actualBoundingBoxAscent < -0.5 ||
-                        baseline + metric.actualBoundingBoxDescent > template.height + 0.5) clippedPages.push(index + 1);
+                    if (assistantInkClipsCanvas(style.x, style.y, { ...style, canvasSize: fontSizeForTemplate(style.fontSize) }, metric, ink)) {
+                        clippedPages.push(index + 1);
+                    } else if (style.x - ink.left < left - 0.5 || style.x + ink.right > right + 0.5) widePages.push(index + 1);
                     continue;
                 }
                 if (widthAt(style.fontSize) <= room) continue;
@@ -10967,9 +11006,9 @@ window.addEventListener("blur", endDrag);
             }
             if (inspect) {
                 const issues = [];
-                if (widePages.length) issues.push('姓名超出横向范围 · ' + assistantPageList(widePages));
-                if (clippedPages.length) issues.push('姓名可能被上下裁切 · ' + assistantPageList(clippedPages));
-                return issues.join('；') || '未发现姓名超出横向范围或上下裁切';
+                if (widePages.length) issues.push('姓名超出横向范围，仍在画布内 · ' + assistantPageList(widePages));
+                if (clippedPages.length) issues.push('姓名超出画布，导出时会裁切 · ' + assistantPageList(clippedPages));
+                return issues.join('；') || '未发现姓名超出指定范围或画布';
             }
             return adjusted + ' 张超宽姓名已缩小' +
                 (stillTooWide ? '，另有 ' + stillTooWide + ' 张建议扩大姓名区域或手动调整' : '');
@@ -10992,8 +11031,11 @@ window.addEventListener("blur", endDrag);
             if (!measure) throw new Error('无法测量姓名宽度，请稍后重试');
             measure.textAlign = 'center';
             measure.textBaseline = 'middle';
-            const indices = pages.length ? pages.map(page => assistantTarget(page, state)) : state.names.keys();
+            const sharedOnly = !pages.length && (action.target === undefined || action.target === 'shared');
+            const indices = pages.length ? pages.map(page => assistantTarget(page, state))
+                : sharedOnly ? [...state.names.keys()].filter(index => !state.overrides.has(state.keys[index])) : state.names.keys();
             const overflow = [];
+            const clipped = [];
             const placements = [];
             let count = 0;
             let sliceStart = performance.now();
@@ -11020,17 +11062,29 @@ window.addEventListener("blur", endDrag);
                 }
                 const ink = assistantInkBounds(metric);
                 const x = Math.min(width, Math.max(0, Math.round(middle + (ink.left - ink.right) / 2)));
-                placements.push({ index, key, override, x, ink, tolerance: Math.max(1, Math.round(canvasSize * .06)) });
+                placements.push({ index, key, override, x, ink, metric, style: { ...style, canvasSize },
+                    tolerance: Math.max(1, Math.round(canvasSize * .06)) });
                 count++;
             }
-            if (!pages.length) {
+            if (!count) return '没有使用统一位置的奖状，已保留单独调整';
+            if (sharedOnly) {
+                const previous = { x: state.shared.x, y: state.shared.y };
+                state.shared.x = Math.round(middle);
+                if (lineY !== null) state.shared.y = placements.reduce((top, item) => Math.min(top, item.override.y), Infinity);
+                for (const [key, override] of state.overrides) {
+                    const position = { ...override };
+                    if (state.shared.x !== previous.x) position.x ??= previous.x;
+                    if (state.shared.y !== previous.y) position.y ??= previous.y;
+                    state.overrides.set(key, position);
+                }
+            } else if (!pages.length) {
                 state.shared.x = Math.round(middle);
                 if (lineY !== null) {
                     const heights = placements.map(item => item.override.y).sort((a, b) => a - b);
                     state.shared.y = heights[Math.floor((heights.length - 1) / 2)];
                 }
             }
-            for (const { index, key, override, x, ink, tolerance } of placements) {
+            for (const { key, override, x, ink, tolerance } of sharedOnly ? [] : placements) {
                 const fits = position => position - ink.left >= left - 0.5 && position + ink.right <= right + 0.5;
                 const useSharedX = x === state.shared.x || (!pages.length && Math.abs(x - state.shared.x) <= tolerance &&
                     (fits(state.shared.x) || !fits(x)));
@@ -11040,12 +11094,19 @@ window.addEventListener("blur", endDrag);
                     (!pages.length && override.y >= state.shared.y && override.y - state.shared.y <= tolerance))) delete override.y;
                 if (Object.keys(override).length) state.overrides.set(key, override);
                 else state.overrides.delete(key);
-                if (!fits(useSharedX ? state.shared.x : x)) overflow.push(index + 1);
+            }
+            for (const { index, key, ink, metric, style } of placements) {
+                const position = state.overrides.get(key);
+                const x = position?.x ?? state.shared.x;
+                const y = position?.y ?? state.shared.y;
+                if (assistantInkClipsCanvas(x, y, style, metric, ink)) clipped.push(index + 1);
+                else if (x - ink.left < left - 0.5 || x + ink.right > right + 0.5) overflow.push(index + 1);
             }
             if (pages.length === 1) assistantSelect(state, pages[0] - 1);
-            return (lineY === null ? '已横向居中 ' : '已沿横线上方居中 ') + count + ' 张，字号保留' + (overflow.length
-                ? '，' + overflow.length + ' 张仍超出横线 · ' + assistantPageList(overflow)
-                : '');
+            return [(lineY === null ? '已横向居中 ' : '已沿横线上方居中 ') + count + ' 张，字号保留',
+                overflow.length ? (lineY === null ? '姓名超出对齐范围' : '姓名超出横线') +
+                    '，仍在画布内 · ' + assistantPageList(overflow) : '',
+                clipped.length ? '姓名超出画布，导出时会裁切 · ' + assistantPageList(clipped) : ''].filter(Boolean).join('；');
         }
 
         function assistantEditNames(state, action) {
@@ -11117,9 +11178,8 @@ window.addEventListener("blur", endDrag);
             const plannedKey = context.baseline.keys[context.baseline.index];
             if (plannedKey) {
                 const usesCurrent = actions.some(action => action.target === 'current' || action.scope === 'current' ||
-                    action.op === 'single' || action.op === 'align' && !action.pages && !action.target ||
-                    action.op === 'reset' && action.target === undefined ||
-                    action.op === 'text' && action.scope === undefined && context.baseline.editKey);
+                    action.op === 'single' || Array.isArray(action.pages) && action.pages.includes('current') ||
+                    action.op === 'reset' && action.target === undefined);
                 const target = usesCurrent ? assistantReferenceIndex(context.baseline, before) : before.keys.indexOf(plannedKey);
                 if (target >= 0) state.index = target;
                 state.editKey = context.baseline.editKey === plannedKey ? plannedKey : null;
@@ -11135,8 +11195,12 @@ window.addEventListener("blur", endDrag);
                 switch (action.op) {
                     case 'text':
                         notes.push('已调整' + assistantEditText(state, {
-                            ...action, scope: action.scope ?? (state.editKey ? 'current' : 'shared')
+                            ...action, scope: action.scope ?? 'shared'
                         }));
+                        if (action.scope !== undefined && !['shared', 'all'].includes(action.scope) && state.names.length > 1) {
+                            state.editKey = state.keys[state.index];
+                            moveView = true;
+                        }
                         break;
                     case 'fit':
                         notes.push(await assistantFitNames(state, action, signal, pages));
@@ -11145,7 +11209,8 @@ window.addEventListener("blur", endDrag);
                         notes.push(await assistantFitNames(state, action, signal, pages, true));
                         break;
                     case 'align': {
-                        const targets = pages.length || action.target === 'all' ? pages : [assistantTarget(action.target ?? 'current', state) + 1];
+                        const targets = pages.length || action.target === undefined || ['shared', 'all'].includes(action.target)
+                            ? pages : [assistantTarget(action.target, state) + 1];
                         let bounds = action.leftX !== undefined || action.rightX !== undefined ? [action.leftX, action.rightX] : null;
                         if (action.line !== undefined) {
                             if (bounds || [action.leftPct, action.rightPct, action.lineY].some(value => value !== undefined)) {
@@ -11161,6 +11226,10 @@ window.addEventListener("blur", endDrag);
                         } else {
                             alignedLine = null;
                             notes.push(await assistantAlignNames(state, action, signal, targets, bounds));
+                        }
+                        if (targets.length === 1 && state.names.length > 1) {
+                            state.editKey = state.keys[state.index];
+                            moveView = true;
                         }
                         break;
                     }
@@ -11253,7 +11322,13 @@ window.addEventListener("blur", endDrag);
         async function assistantExport(action, signal) {
             await waitForAssistantWorkspace(signal);
             if (signal.aborted) return false;
-            if (action !== 'generate') return downloadZip(signal);
+            if (action !== 'generate') {
+                if (!latestBatch) throw new Error('还没有可下载的奖状，请先生成。');
+                if (!isCurrentExportBatch(latestBatch)) {
+                    throw new Error('当前内容与上一批成品的设置不同。可以重新生成，或从页面的「下载」确认下载上一批。');
+                }
+                return downloadZip(signal);
+            }
             const previous = latestBatch;
             const success = await batchGen(signal);
             if (success) return isCurrentExportBatch(latestBatch) ? true : { previous: true };
@@ -12430,43 +12505,75 @@ function describeChatError(e, config, timeout) {
 // @testable:end chat
 
 const workspaceToolNotes = `
-- {"op":"readTools"} 查看完整工具说明。可选 ops 字符串数组，仅返回所列工具的说明。
+- {"op":"readTools"} 查看工具目录。用 topic 查一个类别，用 ops 查指定操作，用 topic:"all" 查看完整说明。
 - {"op":"readHistory","count":2} 按需找近期对话；可选 query 搜关键词，offset 继续往前查，count 最多 8。要读取某条的完整内容，可用 {"op":"readHistory","turn":3,"role":"user","start":0} 分段读取；role 可用 user 或 assistant。
 - {"op":"readEdits"} 查询当前模板的历史改动，返回用于撤销的 turn 编号。可用 query、count、offset 缩小范围。
-- {"op":"readWorkspace"} 读取当前字号、样式、坐标、导出设置与可用字体等数值。
-- {"op":"findLines"} 按姓名栏可能性排列候选横线。suggestedNameLine 是首选编号，为空表示候选接近或像装饰线。可选 topPct、bottomPct、limit（最多 12）。用 number 调用 align；想看其他线可按 lineY 比较相对高度。
+- {"op":"readWorkspace"} 读取字号、样式、坐标、模板尺寸、导出设置与可用字体。可用 target 指定奖状；要看实际排版，用 preview。
+- {"op":"findLines"} 按姓名栏可能性排列候选横线。suggestedNameLine 是首选编号。没有明确首选时，可用 preview 看奖状并按坐标比对候选线；无法看图时可参考给定坐标或询问用户。可选 topPct、bottomPct、limit（最多 12）；target 用于读取指定奖状的当前文字位置。用 number 调用 align；用 lineY 比较相对高度。
 - {"op":"preview","target":2} 读取指定奖状的预览图。target 可指定页码或精确名称。省略 target 或传 current 时，使用本次请求的当前奖状；工具翻页后使用工具选中的奖状。结果包含预览和原图的尺寸。
 - {"op":"readNames","start":1,"count":60} 读取名单。start 从 1 开始，单次最多 100 条。
-- {"op":"text","scope":"shared","values":{"fontSize":27}} 改文字。scope 可用 shared（保留单张设置）、all（全部）、current、页码或精确姓名。values 支持 family、fontIndex（字体列表序号，从 1 开始）、fontSize、color、bold、italic、x、y、dx、dy、xPct、yPct。
-- {"op":"align","target":"all","line":2} 用 findLines 返回的编号把姓名放在线的上方居中，字号保持原值。整批用 all，单张用 current 或页码。可直接提供 leftX、rightX、lineY 或左右百分比。可选 pages（页码）、gap（字底留缝）。手动给端点时，省略 lineY 即只横向居中。
-- {"op":"inspect","pages":[2],"leftPct":10,"rightPct":90} 检查文字越界。{"op":"fit","pages":[2],"leftPct":10,"rightPct":90} 缩小超宽文字。两者省略 pages 时作用于整批。
+- {"op":"text","scope":"shared","values":{"fontSize":27}} 改文字。scope 可用 shared（保留单张设置）、all（全部）、current、页码或精确姓名。values 支持 family、fontIndex（字体列表序号，从 1 开始）、fontSize、color（六位十六进制色值，如 #8B0000）、bold、italic、x、y、dx、dy、xPct、yPct。
+- {"op":"text","values":{"xPct":50}} 仅在明确要求以整张奖状为参照时使用，将姓名移到模板的水平中心并保持原高。一般的姓名居中用姓名栏作参照（findLines、align）。
+- {"op":"align","line":2} 把姓名沿 findLines 返回的横线居中。默认或 target:"shared" 调整统一位置，保留已单独调整的奖状。明确指定时用 current、页码或 pages；明确包含已单独调整的全部奖状时用 all。使用 line 时由工具读取坐标；也可用 leftX、rightX 或 leftPct、rightPct，并按需传 lineY。不传 lineY 时只横向居中。gap 是字底留缝。
+- {"op":"inspect","pages":[2],"leftPct":10,"rightPct":90} 检查文字越界。{"op":"fit","pages":[2],"leftPct":10,"rightPct":90} 缩小超宽文字。单张可用 target，多张用 pages，省略范围时作用于整批。
 - {"op":"select","target":2} 翻页，{"op":"single","enabled":true} 开关单独调整，{"op":"reset","target":2,"fields":["x","y"]} 清除单张覆盖，省略 fields 恢复该张所有统一设置。
 - {"op":"names","mode":"append","names":["姓名"]} 改名单。mode 支持 append、replace、remove。
-- {"op":"output","format":"jpeg","quality":0.95} 设置导出格式或画质，{"op":"theme","color":"base","mode":"dark"} 切换主题。颜色可用 base、pink、green、yellow、purple。
-- {"op":"generate"} 按当前模板、名单和设置批量生成奖状，{"op":"download"} 发起与当前设置匹配的批次下载。
+- {"op":"output","format":"jpeg","quality":0.95} 设置导出格式或画质。
+- {"op":"theme","color":"base","mode":"dark"} 切换主题。颜色可用 base、pink、green、yellow、purple。
+- {"op":"generate"} 按当前模板、名单和设置批量生成奖状。{"op":"download"} 直接发起已生成批次的下载，工具会检查批次是否可用。需要生成并下载时，先 generate，再 download。
 - {"op":"undo","turn":3,"target":2,"fields":["x"]} 从记录恢复实际旧值。turn 对应历史操作编号，省略时使用当前任务已有改动或最近一次可撤销的历史操作。省略 target 和 fields 表示整次调整。
 `.trim().split('\n');
 const supportedWorkspaceActions = new Set(workspaceToolNotes.flatMap(note =>
     Array.from(note.matchAll(/"op":"([a-zA-Z]+)"/g), match => match[1])));
 
-function workspaceToolHelp(ops) {
-    if (ops === undefined) return workspaceToolNotes.join('\n');
-    if (!Array.isArray(ops) || !ops.length || ops.length > 24 || ops.some(op => typeof op !== 'string')) {
-        return '请提供工具名数组 ops，或省略 ops 查看完整说明';
+const workspaceToolTopics = {
+    layout: { label: '文字样式和位置、查横线、沿线居中、检查或缩小超宽文字', ops: ['text', 'findLines', 'align', 'inspect', 'fit'] },
+    preview: { label: '当前设置和字体列表、预览、翻页、单独调整和重置', ops: ['readWorkspace', 'preview', 'select', 'single', 'reset'] },
+    roster: { label: '读取与编辑名单', ops: ['readNames', 'names'] },
+    export: { label: '导出设置、批量生成与下载', ops: ['output', 'generate', 'download'] },
+    history: { label: '查聊天、查改动与撤销', ops: ['readHistory', 'readEdits', 'undo'] },
+    theme: { label: '界面主题', ops: ['theme'] }
+};
+const workspaceToolDirectory = Object.entries(workspaceToolTopics)
+    .map(([key, { label, ops }]) => `${key} ${label} · ${ops.join('、')}`).join('\n');
+
+function workspaceToolHelp({ ops, topic }) {
+    if (ops !== undefined && (!Array.isArray(ops) || !ops.length || ops.length > 24 ||
+        ops.some(op => typeof op !== 'string'))) {
+        return 'ops 应为操作名数组。可改用 topic 查一个类别，或只传 op:"readTools" 看目录。';
     }
-    const notes = workspaceToolNotes.filter(note => ops.some(op => note.includes('"op":' + JSON.stringify(op))));
-    return notes.join('\n') || '未找到指定工具。省略 ops 可查看完整说明';
+    if (ops === undefined && topic === 'all') return workspaceToolNotes.join('\n');
+    if (ops === undefined && topic !== undefined && (typeof topic !== 'string' || !Object.hasOwn(workspaceToolTopics, topic))) {
+        return '未找到该类别，目录如下。\n' + workspaceToolDirectory;
+    }
+    if (ops === undefined && topic === undefined) {
+        return '已知操作名用 ops，只知道任务类别用 topic。topic:"all" 用于跨多个类别时查看全文。\n' + workspaceToolDirectory;
+    }
+    const requested = ops ?? workspaceToolTopics[topic].ops;
+    const notes = workspaceToolNotes.filter(note => requested.some(op => note.includes('"op":' + JSON.stringify(op))));
+    const unknown = [...new Set(requested.filter(op => !supportedWorkspaceActions.has(op)))];
+    return [...notes, ...(unknown.length ? [
+        '未找到操作：' + JSON.stringify(unknown) + '。目录如下。\n' + workspaceToolDirectory
+    ] : [])].join('\n');
 }
+
+const workspaceIdentity = '你是 CertGen Studio 奖状工作台助手，可按需使用 certgen_workspace。按用户指定的范围排版：所有包含单独调整过的奖状；保留单独调整或未指定范围时用统一设置；指定这张或页码时只改指定奖状。普通聊天简短回应；被问到名字时说「吉吉小王」，平时自称「我」。';
 
 const workspaceTools = [{
     type: 'function',
     function: {
         name: 'certgen_workspace',
-        description: 'CertGen 工作台与聊天历史接口。用 {"actions":[{"op":"readTools"}]} 查用法。每项操作的其他字段见说明。',
+        description: '操作奖状工作台。参数齐全可直接执行；相对调整先用 readWorkspace 取得现值。操作放进 actions，参数与 op 同级，text 样式放进 values。用 readTools 按 ops 或 topic 查用法。',
         parameters: { type: 'object', required: ['actions'], properties: {
             actions: { type: 'array', items: { type: 'object', required: ['op'], properties: {
-                op: { type: 'string' },
-                ops: { type: 'array', items: { type: 'string' }, description: 'readTools 可选，指定要查的操作。' }
+                op: { type: 'string', description: 'readTools 查用法。姓名居中默认以姓名栏为参照，先 findLines，再 align。未指定奖状时用统一设置，保留单独调整；明确指定奖状时才用单张或页码范围。下载已生成批次直接用 download。\n' + workspaceToolDirectory },
+                values: { type: 'object', description: '仅用于 text，例如 {"fontSize":27}。family 是字体，color 用 #RRGGBB。明确要求整张水平居中时用 xPct:50。只填要改的项。' },
+                scope: { anyOf: [{ type: 'integer' }, { type: 'string' }], description: 'text 的范围。shared 只改统一设置，all 包含单独调整过的奖状，current 只改当前张，也可指定页码。' },
+                target: { anyOf: [{ type: 'integer' }, { type: 'string' }], description: '页码从 1 开始。select 用 target 翻页。align 用 shared 保留单独调整，all 包含单独调整过的奖状，current 或页码只改指定张。text 可用 target 指定页码。' },
+                line: { type: 'integer', description: 'align 的候选横线编号，由 findLines 返回。' },
+                enabled: { type: 'boolean', description: 'single 的开关。' },
+                topic: { type: 'string', description: 'readTools 的类别：layout 排版、preview 预览和设置、roster 名单、export 导出、history 历史和撤销、theme 主题。all 查全文。' },
+                ops: { type: 'array', items: { type: 'string' }, description: 'readTools 的操作名数组，例如 ["findLines","align"]。' }
             } } }
         } }
     }
@@ -12484,8 +12591,37 @@ function workspaceCalls(toolMessage) {
         if (call.function?.name !== workspaceTools[0].function.name || !Array.isArray(actions) || !actions.length ||
             actions.some(action => !action || typeof action !== 'object' || Array.isArray(action) ||
                 !supportedWorkspaceActions.has(action.op))) {
-            return { id: call.id, error: '工具名称或参数无效。', actions: [] };
+            return { id: call.id, error: '请使用 certgen_workspace，参数为 {"actions":[{"op":"readTools"}]} 或其他有效操作。', actions: [] };
         }
+        const misplaced = actions.find(({ op, values }) => op !== 'text' && values !== undefined &&
+            (values === null || typeof values !== 'object' || Array.isArray(values) || Object.keys(values).length));
+        if (misplaced) {
+            return { id: call.id, error: misplaced.op + ' 的参数应与 op 同级。只有 text 使用 values。请按正确格式重试。', actions: [] };
+        }
+        if (actions.some(action => ['text', 'align'].includes(action.op) && (action.target === null || action.scope === null))) {
+            return { id: call.id, error: '调整范围须为页码或有效的范围名称。', actions: [] };
+        }
+        const conflictingTarget = actions.some(action => ['text', 'align'].includes(action.op) &&
+            action.target !== undefined && action.scope !== undefined && action.target !== action.scope);
+        if (conflictingTarget) {
+            return { id: call.id, error: 'target 和 scope 指向不同奖状，请确认要调整的范围。', actions: [] };
+        }
+        const conflictingPages = actions.find(action => ['inspect', 'fit'].includes(action.op) &&
+            action.target !== undefined && action.pages !== undefined);
+        if (conflictingPages) {
+            return { id: call.id, error: conflictingPages.op + ' 请用 target 指定单张，或用 pages 指定多张。', actions: [] };
+        }
+        actions = actions.map(action => {
+            if (action.op === 'align' && action.scope !== undefined) {
+                const { scope, ...rest } = action;
+                return { ...rest, target: scope };
+            }
+            if (action.target === undefined) return action;
+            const { target, ...rest } = action;
+            if (action.op === 'text') return { ...rest, scope: target };
+            if (['inspect', 'fit'].includes(action.op)) return target === 'all' ? rest : { ...rest, pages: [target] };
+            return action;
+        });
         return { id: call.id, actions };
     });
 }
@@ -12648,7 +12784,8 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
     const outcomes = [];
     const withWorkspaceReport = reply => {
         const report = [...new Set(outcomes)].join('。');
-        return [report, reply && reply !== report ? reply : ''].filter(Boolean).join('。');
+        const supplement = report && (/^已处理[。！!\s]*$/u.test(reply) || reply === report) ? '' : reply;
+        return [report, supplement].filter(Boolean).join('。');
     };
     const vendor = VendorRegistry.byUrl(config.url) || VendorRegistry.byKey(config.provider);
     const model = vendor && findModel(vendor.key, config.model);
@@ -12671,7 +12808,7 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
         catch { context = workspace.reference(); }
         const startVersion = context.templateVersion;
         const messages = [
-            { role: 'system', content: '你叫吉吉小王，平时自称「我」，被问到名字时再说。' },
+            { role: 'system', content: workspaceIdentity },
             { role: 'user', content: text }
         ];
         const tokenLimit = config.key === '__default__' ? 1800 : 4096;
@@ -12709,7 +12846,8 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
             const calls = workspaceCalls(result.toolMessage);
             const plan = { actions: calls.flatMap(call => call.actions) };
             if (!plan.actions.length || plan.actions.length > 12) {
-                appendWorkspaceResults(messages, result.toolMessage, calls, '单批操作过多，请分批提交。');
+                appendWorkspaceResults(messages, result.toolMessage, calls,
+                    plan.actions.length ? '单批操作过多，请分批提交。' : '没有收到有效操作。');
                 continue;
             }
             const actionPlan = workspaceActionSignature(plan.actions);
@@ -12722,7 +12860,7 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
             }
             lastActionPlan = actionPlan;
             const conversationTools = new Set(['readHistory', 'readEdits', 'readTools']);
-            const readTool = (action, version) => action.op === 'readTools' ? workspaceToolHelp(action.ops)
+            const readTool = (action, version) => action.op === 'readTools' ? workspaceToolHelp(action)
                 : readAssistantHistory(action, chatHistory.length - 1, version);
             if (plan.actions.every(action => conversationTools.has(action.op))) {
                 const version = workspace.templateVersion();
@@ -12806,11 +12944,21 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
                     } else if (action.op === 'findLines') {
                         const scan = workspace.findLines(action);
                         let currentStyle;
-                        try { currentStyle = workspace.context(false, false, undefined, context.baseline).data.currentStyle; }
-                        catch { /* The template can still be scanned if the referenced name was removed. */ }
-                        results.push({ ...scan, currentText: currentStyle ? { x: currentStyle.x, y: currentStyle.y } : null });
+                        const target = action.target === 'all' ? undefined : action.target;
+                        if (target !== undefined && target !== 'current') {
+                            currentStyle = workspace.context(false, false, target, context.baseline).data.currentStyle;
+                        } else {
+                            try { currentStyle = workspace.context(false, false, target, context.baseline).data.currentStyle; }
+                            catch { /* The template can still be scanned if the referenced name was removed. */ }
+                        }
+                        const verification = scan.suggestedNameLine === null
+                            ? vision ? '没有明确的首选姓名线，可读取奖状预览，按横线坐标比对；仍无法确定时，可请用户指出。'
+                                : '没有明确的首选姓名线，可用已知坐标或用户指出的位置确认。'
+                            : undefined;
+                        results.push({ ...scan, currentText: currentStyle ? { x: currentStyle.x, y: currentStyle.y } : null, verification });
                     } else if (action.op === 'readWorkspace') {
-                        results.push(workspace.context(false, false, undefined, context.baseline).data);
+                        const target = action.target === 'all' ? undefined : action.target;
+                        results.push(workspace.context(false, false, target, context.baseline).data);
                     } else if (conversationTools.has(action.op)) {
                         results.push(readTool(action, live.templateVersion));
                     } else if (action.op === 'readNames') {
@@ -12830,8 +12978,10 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
                         outcomes.push(undo.text);
                     } else if (action.op === 'generate') {
                         beginWrite();
+                        generationFailed = true;
                         const generation = await workspace.export('generate', controller.signal);
                         generationFailed = generation !== true;
+                        if (!generationFailed) downloaded = false;
                         roundFailed ||= generationFailed;
                         committedWrite ||= generation === true || Boolean(generation?.partial || generation?.previous);
                         warning ||= generationFailed;
@@ -12840,9 +12990,13 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
                                 : generationFailed ? '生成未完成，请查看当前状态' : '奖状已生成';
                         results.push(status);
                         outcomes.push(status);
+                    } else if (generationFailed) {
+                        const status = '本次生成未完成，已跳过自动下载。';
+                        results.push(status);
+                        outcomes.push(status);
                     } else if (!downloaded) {
-                        if (!generationFailed) beginWrite();
-                        const download = !generationFailed && await workspace.export('download', controller.signal);
+                        beginWrite();
+                        const download = await workspace.export('download', controller.signal);
                         downloaded = Boolean(download);
                         roundFailed ||= !downloaded;
                         committedWrite ||= downloaded;
@@ -12881,7 +13035,8 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
             const referenceKey = context.baseline.keys[context.baseline.index];
             const currentPage = referenceKey ? live.baseline.keys.indexOf(referenceKey) + 1 : live.data.current;
             const currentData = { template: live.data.template, current: currentPage || null, count: live.data.count };
-            const report = '工作台操作结果：' + JSON.stringify(results) + '\n当前状态：' + JSON.stringify(currentData);
+            const report = '工作台操作结果：' + JSON.stringify(results) + '\n当前状态：' + JSON.stringify(currentData) +
+                (outcomes.length ? '\n软件会显示执行结果。任务结束时只补充有用的新信息，无需补充时回复「已处理」。' : '');
             appendWorkspaceResults(messages, result.toolMessage, calls, report, image);
             const images = messages.filter(message => message.role === 'user' && Array.isArray(message.content));
             while (images.length > 2) {
