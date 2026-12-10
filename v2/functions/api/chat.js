@@ -56,6 +56,20 @@ function claudeMessageContent(content) {
   });
 }
 
+function claudeAssistantBlocks(message) {
+  if (message.claude_content?.length) return message.claude_content;
+  const blocks = message.content ? [{ type: 'text', text: message.content }] : [];
+  for (const call of message.tool_calls) {
+    let input;
+    try { input = JSON.parse(call.function.arguments); } catch {}
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new TypeError('工具调用参数必须是 JSON 对象');
+    }
+    blocks.push({ type: 'tool_use', id: call.id, name: call.function.name, input });
+  }
+  return blocks;
+}
+
 function upstreamRequest(site, messages, maxTokens, env, tools) {
   const headers = { 'Content-Type': 'application/json' };
   const { provider, key, model } = site;
@@ -76,7 +90,8 @@ function upstreamRequest(site, messages, maxTokens, env, tools) {
         if (last?.role === 'user' && last.content?.[0]?.type === 'tool_result') last.content.push(block);
         else body.messages.push({ role: 'user', content: [block] });
       } else {
-        body.messages.push({ role: message.role, content: message.claude_content || claudeMessageContent(message.content) });
+        const content = message.tool_calls ? claudeAssistantBlocks(message) : claudeMessageContent(message.content);
+        body.messages.push({ role: message.role, content });
       }
     }
     return { headers, body };

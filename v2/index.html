@@ -8254,7 +8254,7 @@ input:focus, select:focus, textarea:focus {
 
         function cleanName(raw) {
             var s = String(raw == null ? '' : raw)
-                .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')    // 零宽字符
+                .replace(/[\u200B\u2060\uFEFF]/g, '')    // 保留姓名文字和组合表情中的连接符
                 .replace(/[\u00A0\u3000]/g, ' ')                // NBSP / 全角空格
                 .trim();
             if (!s) return '';
@@ -8327,7 +8327,7 @@ input:focus, select:focus, textarea:focus {
             opts = opts || {};
             var text = String(raw == null ? '' : raw)
                 .replace(/^\uFEFF/, '')
-                .replace(/[\u200B-\u200D\u2060]/g, '')
+                .replace(/[\u200B\u2060]/g, '')
                 .replace(/\r\n?/g, '\n')
                 .replace(/[\u00A0\u3000]/g, ' ');
             var res = new ParsedNames();
@@ -8513,7 +8513,7 @@ input:focus, select:focus, textarea:focus {
             for (var i = start; i < rows.length; i++) {
                 var cell = (rows[i] || [])[column];
                 var name = String(cell == null ? '' : cell)
-                    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+                    .replace(/[\u200B\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
                 if (name) result.names.push(name);
             }
             return result.finish(NAME_LIMIT);
@@ -9795,6 +9795,8 @@ window.addEventListener("blur", endDrag);
             var before = dom.nameText.value.substring(0, start);
             var after = dom.nameText.value.substring(end);
             var insert = serializeNames(items);
+            if (before && !before.endsWith('\n') && /^\s*[\r\n]/.test(raw)) insert = '\n' + insert;
+            if (after && !after.startsWith('\n') && /[\r\n]\s*$/.test(raw)) insert += '\n';
             if (before.length + insert.length + after.length > dom.nameText.maxLength) {
                 StatusManager.log('粘贴后名单超出长度上限，原名单已保留', 'warning');
                 return;
@@ -10860,13 +10862,13 @@ window.addEventListener("blur", endDrag);
                 const top = Math.min(first.y, second.y), bottom = Math.max(first.y, second.y);
                 const before = Math.max(0, top - 4), after = Math.min(height - 1, bottom + 4);
                 for (let y = top + 1; y < bottom; y++) {
-                    let darkSamples = 0;
+                    let contrastSamples = 0;
                     for (let part = 1; part <= 4; part++) {
                         const x = Math.floor(left + span * part / 5) * 4;
                         const point = y * rowBytes + x;
-                        if (Math.min(distance(point, before * rowBytes + x), distance(point, after * rowBytes + x)) >= 18) darkSamples++;
+                        if (Math.min(distance(point, before * rowBytes + x), distance(point, after * rowBytes + x)) >= 18) contrastSamples++;
                     }
-                    if (darkSamples < 3) return false;
+                    if (contrastSamples < 3) return false;
                 }
                 return true;
             };
