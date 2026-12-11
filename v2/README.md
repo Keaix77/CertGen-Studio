@@ -1,83 +1,95 @@
-<p align="center">
-  <img src="../docs/images/certgen-readme-icon.svg" width="112" height="112" alt="CertGen Studio 图标">
-</p>
+<p align="center"><img src="../docs/images/certgen-readme-icon.svg" width="72" height="72" alt=""></p>
 
-<h1 align="center">CertGen Studio v2</h1>
+<h1 align="center">CertGen Studio V2</h1>
 
-<p align="center"><strong>整批统一排版，个别奖状单独调整。</strong></p>
-
-<p align="center">导入名单、逐张校对、按原尺寸批量导出。<br>草稿留在浏览器里，小助手可按需参与排版。</p>
+<p align="center">多张模板共用一份名单，逐张校对后按原尺寸导出。</p>
 
 <p align="center">
-  <a href="#用途"><img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v2%20%E6%8C%81%E7%BB%AD%E7%BB%B4%E6%8A%A4-644B9B?style=flat" alt="版本 · v2 持续维护"></a>
-  <a href="#小助手"><img src="https://img.shields.io/badge/%E5%B0%8F%E5%8A%A9%E6%89%8B-%E6%89%B9%E9%87%8F%E5%AF%B9%E9%BD%90-32677A?style=flat" alt="小助手 · 批量对齐"></a>
-  <a href="#使用"><img src="https://img.shields.io/badge/%E5%AF%BC%E5%87%BA-%E5%9B%BE%E7%89%87%E4%B8%8E%20ZIP-4D576D?style=flat" alt="导出 · 图片与 ZIP"></a>
+  <a href="https://keaix7.pages.dev/"><strong>打开工作台 ↗</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp; <a href="#快速开始">快速开始</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp; <a href="#部署">部署</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp; <a href="../">项目首页</a>
 </p>
 
-<p align="center">
-  <a href="https://keaix7.pages.dev/"><strong>打开在线版 ↗</strong></a> &nbsp;·&nbsp; <a href="#本地运行"><strong>本地运行</strong></a> &nbsp;·&nbsp; <a href="#使用"><strong>使用指南</strong></a> &nbsp;·&nbsp; <a href="#部署"><strong>部署</strong></a> &nbsp;·&nbsp; <a href="../"><strong>项目首页</strong></a>
-</p>
+## 快速开始
 
-<br>
+1. **准备模板和名单。** 上传或拖入一张或多张奖状图片，再粘贴名单，或导入 TXT、CSV、DOCX、XLSX。Excel 有多张可见工作表时，可以选择一张。
+2. **排版并校对。** 左右箭头默认翻姓名，上传多张模板后可切换为翻模板。点击「自适应调整」，软件会尝试找到姓名横线并居中，放不下时逐号缩小。横线不明确时会跳过并提示。
+3. **生成并下载。** 单张直接下载图片，多张打包成 ZIP。多模板结果按姓名分文件夹，大批次自动分包。JPG、PNG、WebP 均保留各模板的原始分辨率。
 
-## 用途
+> [!TIP]
+> 两张模板和十个姓名会生成二十张奖状。
 
-单张模板可以搭配整份名单，多张模板也可以搭配一个或多个姓名。每个姓名在每张模板上各生成一份奖状。支持自适应排版、单独调整、浏览器草稿、自动分包及可选的小助手。
+<p align="center"><img src="../docs/images/certgen-studio-v2-workspace.webp" width="940" alt="V2 奖状排版工作区，左侧为名单、坐标和导出设置，右侧为成品预览。"></p>
 
-## 本地运行
+## 排版范围
 
-在仓库中直接打开本目录的 `index.html`，或在仓库根目录执行：
+| 操作 | 作用范围 |
+| :--- | :--- |
+| 统一调整 | 普通奖状跟随统一设置，已单独调整的奖状保留独立设置。 |
+| 单独调整 | 只改当前奖状。关闭开关或切页后，已保存的独立设置继续生效。 |
+| 自适应调整 | 通常批量处理未单独调整的奖状。开启「单独调整」时，只处理当前奖状。 |
+| 预览区撤销 | 清除当前奖状的独立设置，让它恢复参与统一调整。 |
 
-```sh
-cd v2
-python -m http.server 8000
-```
+可以直接拖动姓名，也可用方向键、`WASD` 或 X／Y 坐标微调。关闭单独调整后，实际移动已单独调整过的文字会自动重新开启单独调整。
 
-然后打开 `http://127.0.0.1:8000/`。Python 仅用于启动本地静态服务器。Word 与 Excel 导入组件在首次需要时联网加载。网站默认的聊天接口需要单独部署。
+## 下载与草稿
 
-## 使用
-
-1. 上传或拖入一张或多张模板。粘贴名单，或导入 TXT、CSV、DOCX、XLSX。Excel 有多张可见工作表时，可以选名单所在的表。
-2. 默认用左右箭头切换姓名。上传多张模板后，可用箭头旁的切换按钮改为切模板。
-3. 点击「自适应调整」，软件会尝试沿模板的姓名横线居中，并在文字放不下时逐号缩小字号。批量调整会保留已单独调整的奖状。开启「单独调整」后，自适应只作用于当前奖状。横线不明确时会跳过并记录提示，可手动定位。
-4. 拖动姓名、用方向键或 WASD 微调，也可以直接填写原图坐标。已单独调整的奖状会保留独立设置，继续移动它时自动进入单独调整。点击撤销按钮可恢复该张的统一设置。
-5. 点「批量生成」，再点「下载」。JPG、PNG、WebP 保持各模板原尺寸。单张直接下载，多张打包为 ZIP，大批次自动分包。多模板的成品按姓名分文件夹。
-6. 模板和名单齐备后会保存到当前浏览器的草稿。下次打开时点「恢复编辑」，可恢复模板、名单、排版、聊天和 AI 操作记录。
-
-![CertGen Studio v2 工作区，左侧为名单与排版控件，右侧为奖状预览。](../docs/images/certgen-studio-v2-workspace.webp)
+- **下载上一批。** 生成后如果改过排版，可以重新生成，也可以确认下载上一批成品。
+- **恢复编辑。** 模板与名单齐备后，浏览器会保存草稿。重新打开时可恢复模板、名单、排版、聊天与 AI 操作记录。草稿依赖当前浏览器的站点数据。
 
 ## 小助手
 
-连接支持工作台工具的模型后，可以让小助手切换模板和姓名、执行同一套自适应调整、检查边框或只缩小超界的姓名。也可以指定模板和姓名进行精细修改，再请它生成或发起下载。恢复草稿后，可以请它查找并撤销指定的 AI 改动，例如「撤销上次把第 2 张字号改成 35 的操作，保留颜色和位置」。
+连接支持工作台工具的模型后，可以请它切换模板或姓名、自适应调整、检查边框、调整指定奖状、撤销 AI 改动及发起生成和下载。
 
-模板、名单和编辑草稿在当前浏览器中处理。发送聊天时，当前消息会提交给模型。调用工具后，相关名单、文字参数、历史或操作记录可能随工具结果发送。支持图像的连接可以按需发送单张奖状预览，范围只到奖状本身。「站点默认」经网站后端转发，「使用我的 Key」直接请求所选平台。
+> 全部自适应调整，再把第三张模板上的张三往上移 5 像素。
+
+工作台在浏览器里处理模板和名单。使用小助手时，聊天和工具所需的名单、排版或预览数据可能提交给模型。「站点默认」经网站后端转发，「使用我的 Key」由浏览器直接请求所选平台。
+
+## 本地运行
+
+直接打开 [`v2/index.html`](./index.html)。也可在仓库根目录执行以下命令，再打开 [本地工作台](http://127.0.0.1:8000/)。
+
+```sh
+python -m http.server 8000 --directory v2
+```
+
+Python 用于启动这条命令里的静态服务器。Word 与 Excel 解析组件在首次需要时联网加载。
 
 ## 部署
 
-### 纯静态网站
+纯静态托管时，将 `v2/` 内的 `index.html`、`favicon.png` 和 `apple-touch-icon.png` 一起部署。使用站点默认小助手时，按下面的方式保留 `v2/functions/api/`。
 
-将本目录的 `index.html` 放到静态站点的根目录。同时保留同目录的 `favicon.png` 与 `apple-touch-icon.png`。奖状预览、生成和下载由浏览器完成。
+<details>
+<summary><strong>Cloudflare Pages 设置与环境变量</strong></summary>
 
-### Cloudflare Pages
+| 设置 | 值 |
+| :--- | :--- |
+| 项目根目录 | `v2` |
+| 框架预设 | None |
+| 构建命令 | 留空 |
+| 构建输出目录 | `.` |
 
-在 Cloudflare Pages 连接仓库，设置框架预设为 None，项目根目录为 `v2`，构建输出目录为 `.`。没有前端构建步骤。保留项目根目录下的 `functions/api/`，供 Pages Functions 路由到 `/api/config`、`/api/chat`。 [Pages 构建配置](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Functions 目录说明](https://developers.cloudflare.com/pages/functions/get-started/)
+在实际部署使用的 Production 或 Preview 环境配置变量。
 
-要提供站点默认模型，在实际部署使用的 Production 或 Preview 环境配置下列变量。
+| 变量 | 用途 |
+| :--- | :--- |
+| `DEFAULT_API_KEY` | 上游 API Key，设为 Secret |
+| `DEFAULT_MODEL` | 上游模型 ID |
+| `DEFAULT_PROVIDER` | 平台键，如 `glm`、`deepseek`、`openai` |
+| `CLOUDFLARE_ACCOUNT_ID` | Workers AI 账户 ID，仅该平台使用 |
+| `AZURE_OPENAI_RESOURCE` | Azure OpenAI 资源名，仅该平台使用 |
+| `BEDROCK_REGION` | Amazon Bedrock 区域，仅该平台使用 |
 
-| 环境变量 | 用途 |
-| --- | --- |
-| `DEFAULT_API_KEY` | 上游模型的 API Key，设为 Secret |
-| `DEFAULT_PROVIDER` | 平台键，例如 `glm`、`deepseek`、`openai` |
-| `DEFAULT_MODEL` | 上游的实际模型 ID |
-| `CLOUDFLARE_ACCOUNT_ID` | Workers AI 的账户 ID，仅该平台使用 |
-| `AZURE_OPENAI_RESOURCE` | Azure OpenAI 的资源名，仅该平台使用 |
-| `BEDROCK_REGION` | Amazon Bedrock 的区域，仅该平台使用 |
+部署后访问 `/api/config`，核对 `available`、`provider`、`model`，再在小助手里选「站点默认」测试连接。[Pages 构建配置](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Pages Functions](https://developers.cloudflare.com/pages/functions/get-started/)
 
-部署后打开 `/api/config`，核对 `available`、`provider`、`model`。再在小助手连接设置里选「站点默认」，验证连接并发送一条消息。浏览器直连失败时，确认平台是否允许当前网站发起跨域请求。
+</details>
 
-## 常见问题
+<details>
+<summary><strong>常见问题</strong></summary>
 
-- **导入 Office 文件失败。** 确认能加载解析组件，也可以把名单另存为 TXT 后导入。
-- **下载前修改了设置。** 可以按当前排版重新生成，也可以点「下载」并确认保留上一批成品。状态显示「已发起下载」时，可以到浏览器下载列表查看保存结果。
-- **站点默认模型无法使用。** 先检查 `/api/config` 是否可访问，再核对部署环境、模型 ID 和站点凭证。
+- **Word 或 Excel 无法导入。** 检查网络，或把名单另存为 TXT、CSV。
+- **下载分包时只收到一部分。** 查看浏览器下载列表，检查站点的多文件下载权限。
+- **小助手无法连接。** 先检查 `/api/config` 和部署环境变量。使用个人 Key 时，也要确认平台允许浏览器直连。
 
+</details>
