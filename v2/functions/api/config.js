@@ -26,7 +26,7 @@ const providerUrls = {
 export function getSiteProvider(env) {
   const key = String(env.DEFAULT_API_KEY || '').trim();
   const model = String(env.DEFAULT_MODEL || '').trim();
-  if (!key || !/^[A-Za-z0-9@][A-Za-z0-9@_./:+-]{0,255}$/.test(model) || model.includes('://')) return null;
+  if (!key || model === key || !/^[A-Za-z0-9@][A-Za-z0-9@_./:+-]{0,255}$/.test(model) || model.includes('://')) return null;
 
   let provider = String(env.DEFAULT_PROVIDER || '').trim().toLowerCase();
   let url = '';

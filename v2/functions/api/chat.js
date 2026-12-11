@@ -34,8 +34,8 @@ function isChatMessage(message) {
   if (message?.role === 'tool') {
     return typeof message.tool_call_id === 'string' && Boolean(message.tool_call_id) && typeof message.content === 'string';
   }
-  if (message?.role === 'assistant' && Array.isArray(message.tool_calls)) {
-    return (message.content === null || typeof message.content === 'string') && message.tool_calls.length > 0 &&
+  if (message?.role === 'assistant' && message.tool_calls != null) {
+    return Array.isArray(message.tool_calls) && (message.content == null || typeof message.content === 'string') && message.tool_calls.length > 0 &&
       message.tool_calls.every(call => typeof call?.id === 'string' && Boolean(call.id) && call.type === 'function' &&
         typeof call.function?.name === 'string' && typeof call.function?.arguments === 'string');
   }
@@ -143,7 +143,7 @@ export async function onRequest({ request, env }) {
     const { role, content, tool_call_id, tool_calls, reasoning_content, claude_content } = message;
     if (role === 'tool') return { role, content, tool_call_id };
     if (role === 'assistant' && tool_calls) {
-      return { role, content, tool_calls,
+      return { role, content: content ?? null, tool_calls,
         ...(typeof reasoning_content === 'string' && { reasoning_content }),
         ...(Array.isArray(claude_content) && claude_content.every(block =>
           ['text', 'tool_use', 'thinking', 'redacted_thinking'].includes(block?.type)) && { claude_content })
@@ -178,7 +178,12 @@ export async function onRequest({ request, env }) {
       if (!Array.isArray(data?.content)) return failure(502, '模型回复格式有误');
       const content = data.content.filter(part => part?.type === 'text' && typeof part.text === 'string')
         .map(part => part.text).join('\n');
-      const calls = data.content.filter(part => part?.type === 'tool_use' && typeof part.id === 'string').map(part => ({
+      const uses = data.content.filter(part => part?.type === 'tool_use');
+      if (uses.some(part => typeof part.id !== 'string' || !part.id || typeof part.name !== 'string' ||
+          !part.name || !part.input || typeof part.input !== 'object' || Array.isArray(part.input))) {
+        return failure(502, '模型返回的工具调用不完整');
+      }
+      const calls = uses.map(part => ({
         id: part.id, type: 'function', function: { name: part.name, arguments: JSON.stringify(part.input) }
       }));
       return Response.json({ choices: [{
@@ -187,10 +192,16 @@ export async function onRequest({ request, env }) {
         finish_reason: data.stop_reason === 'max_tokens' ? 'length' : (data.stop_reason === 'refusal' ? 'refusal' : 'stop')
       }] }, { headers: { 'Cache-Control': 'no-store' } });
     }
-    const headers = new Headers({ 'Cache-Control': 'no-store' });
+    const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     for (const name of ['Content-Type', 'Retry-After']) {
       const value = response.headers.get(name);
       if (value) headers.set(name, value);
+    }
+    if (/^(?:text\/html|application\/xhtml\+xml)\b/i.test(headers.get('Content-Type') || '')) {
+      if (response.body) response.body.cancel().catch(() => {});
+      return failure(response.ok ? 502 : response.status, '模型接口返回了网页，请检查接口地址或服务状态', {
+        ...(headers.has('Retry-After') && { 'Retry-After': headers.get('Retry-After') })
+      });
     }
     return new Response(response.body, { status: response.status, headers });
   } catch (error) {
