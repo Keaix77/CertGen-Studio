@@ -2,7 +2,7 @@
 
 <h1 align="center">CertGen Studio</h1>
 
-<p align="center"><strong>浏览器里的批量奖状与证书工作台</strong></p>
+<p align="center"><strong>批量奖状与证书工作台</strong></p>
 
 <p align="center">一份名单套用多张模板，姓名沿横线自动居中，逐张校对后按原尺寸导出。</p>
 
