@@ -2,7 +2,7 @@
 
 <h1 align="center">CertGen Studio V2</h1>
 
-<p align="center">多张模板共用一份名单，逐张校对后按原尺寸导出。</p>
+<p align="center">多模板批量排版、自适应居中与原尺寸导出</p>
 
 <p align="center">
   <a href="https://keaix7.pages.dev/"><strong>打开工作台 ↗</strong></a>
@@ -18,9 +18,14 @@
 3. **生成并下载。** 单张直接下载图片，多张打包成 ZIP。多模板结果按姓名分文件夹，大批次自动分包。JPG、PNG、WebP 均保留各模板的原始分辨率。
 
 > [!TIP]
-> 两张模板和十个姓名会生成二十张奖状。
+> 两张模板和三个姓名会生成六张奖状。
 
-<p align="center"><img src="../docs/images/certgen-studio-v2-workspace.webp" width="940" alt="V2 奖状排版工作区，左侧为名单、坐标和导出设置，右侧为成品预览。"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/images/certgen-studio-v2-workspace.webp">
+    <img src="../docs/images/certgen-studio-v2-workspace-light.webp" width="940" alt="V2 实际工作区，左侧为演示名单与坐标设置，右侧为证书预览及模板和姓名切换工具栏。">
+  </picture>
+</p>
 
 ## 排版范围
 
@@ -36,7 +41,7 @@
 ## 下载与草稿
 
 - **下载上一批。** 生成后如果改过排版，可以重新生成，也可以确认下载上一批成品。
-- **恢复编辑。** 模板与名单齐备后，浏览器会保存草稿。重新打开时可恢复模板、名单、排版、聊天与 AI 操作记录。草稿依赖当前浏览器的站点数据。
+- **恢复编辑。** 模板与名单齐备后，浏览器会保存草稿。重新打开时可恢复模板、名单、排版、聊天与 AI 操作记录。草稿存于当前浏览器，清理站点数据会一同清除。
 
 ## 小助手
 

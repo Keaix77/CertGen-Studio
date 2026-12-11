@@ -2,7 +2,9 @@
 
 <h1 align="center">CertGen Studio</h1>
 
-<p align="center">在浏览器里排版、预览和批量导出奖状。</p>
+<p align="center"><strong>浏览器里的批量奖状与证书工作台</strong></p>
+
+<p align="center">一份名单套用多张模板，姓名沿横线自动居中，逐张校对后按原尺寸导出。</p>
 
 <p align="center">
   <a href="https://keaix7.pages.dev/"><strong>打开工作台 ↗</strong></a>
@@ -11,7 +13,12 @@
 </p>
 
 <p align="center">
-  <a href="https://keaix7.pages.dev/"><img src="./docs/images/certgen-studio-v2-workspace.webp" width="940" alt="CertGen Studio V2 工作区，左侧编辑校区名单和排版，右侧实时预览荣誉证书。"></a>
+  <a href="https://keaix7.pages.dev/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./docs/images/certgen-studio-v2-workspace.webp">
+      <img src="./docs/images/certgen-studio-v2-workspace-light.webp" width="940" alt="CertGen Studio V2 实际操作界面，左侧为三条演示名单和排版设置，右侧为荣誉证书及预览工具栏。">
+    </picture>
+  </a>
 </p>
 
 ## 从名单到成品
@@ -20,7 +27,7 @@
 | :--- | :--- | :--- |
 | 上传模板，粘贴名单，或导入 Excel、CSV、Word、TXT。 | 沿姓名横线居中，长名称按需缩小，个别奖状可单独调整。 | 按模板原尺寸输出 JPG、PNG 或 WebP。多张打包为 ZIP，大批次自动分包。 |
 
-单张模板可以与整份名单组合。上传多张模板时，每个姓名会在每张模板上各生成一份奖状。浏览器会保存草稿，回来后可以接着编辑。
+**两张模板 × 三个姓名 = 六张奖状。** 校对时可以分别翻看模板和姓名。草稿保存在当前浏览器中，重新打开后可以继续编辑。
 
 ## 选择版本
 

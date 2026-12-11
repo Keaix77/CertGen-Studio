@@ -2,7 +2,7 @@
 
 <h1 align="center">CertGen Studio V1</h1>
 
-<p align="center">用一张奖状模板套印整份名单。</p>
+<p align="center">单模板批量奖状生成器</p>
 
 <p align="center">
   <a href="https://certgen-studio.pages.dev/"><strong>打开旧版 ↗</strong></a>
