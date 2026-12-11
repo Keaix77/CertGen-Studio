@@ -11776,15 +11776,61 @@ window.addEventListener("blur", endDrag);
                 return true;
             });
         }
-        // 保留参考图的字心高度比例。横线只定位中心，可用宽度由两侧装饰和画布边缘决定。
+        // 线条上沿无法可靠识别时，沿用参考图的字心高度比例。
         function fitRise(width,size) {
             return Math.round((1368-1287)*width*size/(5025*28));
+        }
+        function visibleNameLineTop(image, line) {
+            const span = line.rightX - line.leftX;
+            const left = Math.round(line.leftX + span * .25);
+            const width = Math.round(span * .5);
+            const radius = Math.max(4, Math.round(image.width * .004));
+            const top = Math.max(0, line.lineY - radius * 2);
+            const height = Math.min(image.height - top, line.lineY + radius + 1 - top);
+            if (width < 12 || line.lineY - top < radius * 2 || height < radius * 2 + 1) return null;
+            const strip = document.createElement('canvas');
+            const columns = strip.width = 15;
+            strip.height = height;
+            const ctx = strip.getContext('2d', { willReadFrequently:true });
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, columns, height);
+            // 只缩横向，纵向按原图像素测量，避免缩放把线条上沿模糊掉。
+            ctx.drawImage(image, left, top, width, height, 0, 0, columns, height);
+            const pixels = ctx.getImageData(0, 0, columns, height).data;
+            const contrast = Array.from({ length:height }, (_, y) => {
+                const samples = [];
+                for (let x = 0; x < columns; x++) {
+                    const background = x * 4;
+                    const point = (y * columns + x) * 4;
+                    samples.push(Math.max(...[0,1,2].map(c => Math.abs(pixels[point+c] - pixels[background+c]))));
+                }
+                return samples.sort((a,b) => a-b)[columns >> 1];
+            });
+            const center = line.lineY - top;
+            const runs = [];
+            for (let y = 0; y < height; y++) {
+                if (contrast[y] < 24) continue;
+                const start = y;
+                let peak = contrast[y];
+                while (y+1 < height && contrast[y+1] >= 24) peak = Math.max(peak, contrast[++y]);
+                if (peak < 32) continue;
+                const distance = Math.max(start-center, center-y, 0);
+                if (distance <= radius) runs.push({ start, end:y, peak, distance });
+            }
+            runs.sort((a,b) => a.distance-b.distance);
+            const best = runs[0];
+            if (!best || runs[1]?.distance === best.distance) return null;
+            const threshold = Math.max(24, best.peak*.4);
+            let edge = best.start;
+            while (edge <= best.end && contrast[edge] < threshold) edge++;
+            return Math.abs(edge-center) <= radius ? top+edge : null;
         }
         function fitArea(image,line,fontSize,band) {
             const width=image.width; // 非当前模板在扫描后释放，测量时仍需原图宽度。
             const x=(line.leftX+line.rightX)/2;
             const y=Math.max(0,line.lineY-fitRise(width,fontSize));
-            const bottom=band ? Math.min(image.height,band.bottom) : line.lineY-Math.max(1,Math.round(width/1800));
+            const lineTop = band ? null : visibleNameLineTop(image,line);
+            const bottom=band ? Math.min(image.height,band.bottom) : (lineTop ?? line.lineY)-Math.max(1,Math.round(width/1800));
             const top=band ? Math.max(0,band.top) : Math.max(0,bottom-Math.ceil(width*fontSize/FONT_REF_W*1.6));
             if (bottom<=top) return null;
             const strip=document.createElement('canvas');
@@ -11869,14 +11915,14 @@ window.addEventListener("blur", endDrag);
                 cache.set(id,result);
                 return result;
             }
-            return {x,y,bounds,fontSize};
+            return {x,y,bounds,fontSize,lineTop};
         }
 
         async function fitSheet(slot,line,area,names,keys,singleIndex=null,signal) {
             const measure = document.createElement('canvas').getContext('2d');
             measure.textAlign = 'center';
             measure.textBaseline = 'middle';
-            const {x,y,bounds,fontSize} = area;
+            const {x,y,bounds,fontSize,lineTop} = area;
             const single = singleIndex !== null;
             const shared = single ? slot.shared : {...slot.shared,x:Math.round(x),y,fontSize};
             const overrides = single ? new Map(slot.overrides) : new Map();
@@ -11907,7 +11953,9 @@ window.addEventListener("blur", endDrag);
                     const m=measure.measureText(names[i]), ink=assistantInkBounds(m);
                     const offset=glyphOffsetFor(style);
                     const centerY=line.lineY-fitRise(slot.width,size);
-                    const cy=Math.min(centerY,Math.floor(line.lineY-Math.max(1,style.canvasSize*.02)-m.actualBoundingBoxDescent+offset));
+                    const cy = lineTop === null
+                        ? Math.min(centerY,Math.floor(line.lineY-Math.max(1,style.canvasSize*.02)-m.actualBoundingBoxDescent+offset))
+                        : Math.round(lineTop-Math.max(1,style.canvasSize*.07)-m.actualBoundingBoxDescent+offset);
                     const cx=Math.round(x+(ink.left-ink.right)/2);
                     const inkTop=cy-offset-m.actualBoundingBoxAscent;
                     if (inkTop<0 || cy<0) continue;
