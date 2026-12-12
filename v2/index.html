@@ -6458,7 +6458,7 @@ input:focus, select:focus, textarea:focus {
                         <button class="theme-btn" data-theme="yellow" data-mode="light" data-tip="阳光黄" aria-label="阳光黄" data-act-click="theme"><span class="theme-choice-light" aria-hidden="true"></span></button>
                         <button class="theme-btn" data-theme="purple" data-mode="light" data-tip="薰衣草紫" aria-label="薰衣草紫" data-act-click="theme"><span class="theme-choice-light" aria-hidden="true"></span></button>
                       </div>
-                      <button type="button" class="theme-mode-btn" id="themeModeBtn" data-tip="切换到深色模式" aria-label="深色模式" aria-pressed="false" data-act-click="toggleMode">
+                      <button type="button" class="theme-mode-btn" id="themeModeBtn" data-tip="切换至深色模式" aria-label="深色模式" aria-pressed="false" data-act-click="toggleMode">
                           <span class="studio-feedback theme-mode-light" id="themeModeLight" aria-hidden="true"></span>
                           <svg class="studio-icon mode-glyph mode-day" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-sun"/></svg>
                           <svg class="studio-icon mode-glyph mode-night" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-moon"/></svg>
@@ -6729,7 +6729,7 @@ input:focus, select:focus, textarea:focus {
                                 </svg>
                             </button>
                             <span class="preview-reset-slot" id="previewResetSlot" inert>
-                                <button type="button" id="previewCardReset" class="preview-card-reset" data-act-click="resetCardPosition" data-tip="撤销本张单独调整，恢复统一设置" aria-label="撤销本张单独调整，恢复统一设置">
+                                <button type="button" id="previewCardReset" class="preview-card-reset" data-act-click="resetCardPosition" data-tip="撤销单独调整" aria-label="撤销本张单独调整，恢复统一设置">
                                     <span class="preview-key-cap" aria-hidden="true"></span>
                                     <svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                         <path d="M8.5 3.7 3 9.1l5.5 5.3M4 9.1h10.1c4.4 0 6.9 2.1 6.9 5.7 0 3.1-2.6 5-6.1 5h-4"/>
@@ -7094,7 +7094,7 @@ input:focus, select:focus, textarea:focus {
                         clearTimeout(timer);
                         resolve(window[globalName]);
                     };
-                    s.onerror = function () { fail('浏览器没能取到脚本（断网 / 被拦截 / 404 / 哈希不匹配）'); };
+                    s.onerror = function () { fail('脚本加载失败，请检查网络、访问权限、文件路径或完整性校验'); };
                     document.head.appendChild(s);
                 });
             }
@@ -7492,7 +7492,7 @@ input:focus, select:focus, textarea:focus {
                 LogFeed.init();
                 Metrics.init();
                 StatusBar.set('idle', '等待上传模板');
-                LogFeed.append('琪琪大王偷懒版 Pro Max 已就绪！今天也是元气满满的一天。', 'success', true);
+                LogFeed.append('工作台已就绪', 'success', true);
             },
             setState(text, type, subject, detail) {
                 if (type === 'busy') this.pending.set(subject, text);
@@ -7554,7 +7554,7 @@ input:focus, select:focus, textarea:focus {
         deckSwitch.onclick = () => {
             if (sheets.length < 2) return;
             switchSheets = !switchSheets;
-            StatusManager.log(switchSheets ? "已切换到模板模式" : "已切换到姓名模式", "success");
+            StatusManager.log(switchSheets ? "已切换至模板模式" : "已切换至姓名模式", "success");
             updatePreviewNav();
         };
         const lineFit = document.getElementById('lineFit');
@@ -7768,7 +7768,7 @@ input:focus, select:focus, textarea:focus {
             var _tmb = document.getElementById('themeModeBtn');
             if (_tmb) {
                 _tmb.setAttribute('aria-pressed', String(mode === 'dark'));
-                _tmb.dataset.tip = mode === 'dark' ? '切换到浅色模式' : '切换到深色模式';
+                _tmb.dataset.tip = mode === 'dark' ? '切换至浅色模式' : '切换至深色模式';
             }
 
             // 更新按钮激活状态：色板上的圆点只代表「颜色」，日/夜由右上角的月亮/太阳按钮控制。
@@ -8045,7 +8045,7 @@ input:focus, select:focus, textarea:focus {
             const y = dom.inputY.valueAsNumber;
             if (field && !Number.isFinite(field.valueAsNumber)) {
                 updateCoordUI();
-                StatusManager.log('坐标需要填数字，已保留原位置', 'warning');
+                StatusManager.log('坐标须为数字，已保留原位置', 'warning');
                 return;
             }
             const changed = setTextPosition(field !== dom.inputY ? x : undefined,
@@ -9151,15 +9151,13 @@ input:focus, select:focus, textarea:focus {
             const button = document.getElementById('previewCardEdit');
             button.inert = button.hidden = !available;
             button.setAttribute('aria-pressed', String(editing));
-            button.dataset.tip = editing ? '切换为统一调整' :
-                adjusted ? '开启单独调整。本张设置已保留，继续统一修改将覆盖本张设置' : '开启单独调整';
+            button.dataset.tip = editing ? '切换至统一调整' : '开启单独调整';
             button.setAttribute('aria-label', available && adjusted && !editing
-                ? '单独调整，本张设置已保留，继续统一修改将覆盖本张设置' : '单独调整');
+                ? '单独调整，本张保留独立设置，统一修改后将恢复统一设置' : '单独调整');
             const singleFit = singleFitTarget(key, positionEditKey, cardOverrides, cardKeys.length) || (cardKeys.length === 1 && sheets.length <= 1);
             lineFit.dataset.tip = singleFit ? '单张自适应' : '批量自适应';
-            if (!singleFit && adjusted) lineFit.dataset.tip = '批量自适应，当前张恢复统一';
             lineFit.setAttribute('aria-label', singleFit ? '单张自适应，仅调整当前奖状' :
-                adjusted ? '批量自适应，当前张恢复统一，保留其他单独调整' : '批量自适应，保留单独调整');
+                adjusted ? '批量自适应，本张调整成功后恢复统一设置，保留其他独立设置' : '批量自适应，保留单独调整');
             document.getElementById('previewResetSlot').inert = !adjusted;
             document.getElementById('previewCardTools').hidden = !template || (!key && sheets.length < 2);
             syncEditableStyle();
@@ -9173,7 +9171,7 @@ input:focus, select:focus, textarea:focus {
             positionEditKey = closing ? null : key;
             refreshText();
             scheduleDraftSave();
-            StatusManager.log(closing ? (hasIndividualEdit(cardOverrides.get(key)) ? '已切回统一调整，实际调整后本张将恢复统一' : '已切回统一调整模式') : '已开启单独调整 · 第 ' + (previewIndex + 1) + ' 张「' + currentPreviewName() + '」', 'success');
+            StatusManager.log(closing ? (hasIndividualEdit(cardOverrides.get(key)) ? '已切换至统一调整。修改后，本张将恢复统一设置' : '已切换至统一调整') : '已开启单独调整 · 第 ' + (previewIndex + 1) + ' 张「' + currentPreviewName() + '」', 'success');
         }
         function resetCardPosition() {
             const key = currentCardKey();
@@ -9376,7 +9374,7 @@ input:focus, select:focus, textarea:focus {
             if (!StatusManager.pending.has('导入')) return;
             namesImportId++;
             if (sheetPicker.open) sheetPicker.close('cancel');
-            StatusManager.setState('名单已保留', 'ready', '导入', '已停止导入，保留刚编辑的名单');
+            StatusManager.setState('名单已保留', 'ready', '导入', '导入已停止，当前名单已保留');
         }
 
         document.getElementById("fileUpload").addEventListener("change", async (e) => {
@@ -9409,11 +9407,11 @@ input:focus, select:focus, textarea:focus {
                 else if(ext==='csv') info = parseTableNames(csvNameRows(await readListText(file)), true);
                 else if(ext==='docx'){
                     if(typeof mammoth === 'undefined'){
-                        StatusManager.setState('正在准备读取 DOCX', 'busy', '导入');
+                        StatusManager.setState('正在加载 DOCX 组件', 'busy', '导入');
                         try { await loadScriptOnce(PARSER_DEPS.docx.sources, PARSER_DEPS.docx.global); }
                         catch(_e1){
                             if (importId !== namesImportId) return;
-                            StatusManager.setState('名单导入失败', 'error', '导入', 'DOCX 读取组件加载失败。请联网重试，或把名单另存为 TXT。');
+                            StatusManager.setState('名单导入失败', 'error', '导入', 'DOCX 读取组件加载失败。请联网重试，或将名单另存为 TXT。');
                             return;
                         }
                     }
@@ -9422,11 +9420,11 @@ input:focus, select:focus, textarea:focus {
                 }
                 else if(ext==='xlsx'){
                     if(typeof XLSX === 'undefined'){
-                        StatusManager.setState('正在准备读取 XLSX', 'busy', '导入');
+                        StatusManager.setState('正在加载 XLSX 组件', 'busy', '导入');
                         try { await loadScriptOnce(PARSER_DEPS.xlsx.sources, PARSER_DEPS.xlsx.global); }
                         catch(_e2){
                             if (importId !== namesImportId) return;
-                            StatusManager.setState('名单导入失败', 'error', '导入', 'XLSX 读取组件加载失败。请联网重试，或把表格另存为 CSV。');
+                            StatusManager.setState('名单导入失败', 'error', '导入', 'XLSX 读取组件加载失败。请联网重试，或将表格另存为 CSV。');
                             return;
                         }
                     }
@@ -9454,7 +9452,7 @@ input:focus, select:focus, textarea:focus {
                 if (!info) info = parseNames(dropHeaderLine(rawText));
                 // 兜底：文件里一个名字都没解析出来时，不要清空用户已经填好的名单
                 if (!info.names.length) {
-                    StatusManager.setState('未识别到姓名', 'error', '导入', '「' + file.name + '」里没找到姓名，原名单已保留。请检查名单内容或表格的姓名列。');
+                    StatusManager.setState('未识别到姓名', 'error', '导入', '「' + file.name + '」中未识别到姓名，原名单已保留。请检查名单内容或姓名列。');
                     return;
                 }
                 const serialized = serializeNames(info.names);
@@ -9564,7 +9562,7 @@ input:focus, select:focus, textarea:focus {
                 } catch (error) {
                     recovery?.failed();
                     StatusManager.setState('模板预览失败', 'error', '模板加载',
-                        '无法为「' + file.name + '」创建预览。请试试尺寸更小的图片。');
+                        '无法为「' + file.name + '」创建预览。请缩小图片尺寸后重试。');
                     return;
                 }
                 if (isDragging) endDrag();
@@ -9622,7 +9620,7 @@ input:focus, select:focus, textarea:focus {
                 scheduleDraftSave();
                 if (!switching) showStudioLight('previewFeedback');
                 const templateDetail = (sheets.length ? (sheetIndex+1) + '/' + sheets.length + ' ' : '') + '「' + file.name + '」，原图尺寸 ' + img.width + ' × ' + img.height + ' px';
-                StatusManager.setState(recovery ? '已恢复上次编辑' : replaced ? '模板已替换' : '模板已就位',
+                StatusManager.setState(recovery ? '已恢复上次编辑' : replaced ? '模板已替换' : '模板已加载',
                     'success', '模板加载', recovery ? '已恢复上次编辑 · 模板' + templateDetail : '当前模板为' + templateDetail + '。');
                 if (templateExceedsExportLimit(img)) {
                     StatusManager.log('模板可预览，但原图尺寸超过当前设备的生成上限。请缩小图片后再生成', 'warning');
@@ -10027,7 +10025,7 @@ window.addEventListener("blur", endDrag);
             if (parsed.truncated) StatusManager.log('名单超过 '+NAME_LIMIT+' 个，只保留前 '+NAME_LIMIT+' 个', 'warning');
             if (parsed.dupes) StatusManager.log('原名单有 ' + parsed.dupes + ' 条重复姓名。保留的同名项会分别生成。', 'warning');
             if (parsed.names.length === 0) {
-                StatusManager.setState('名单为空', 'warning', '生成', '先在名单里输入、粘贴或导入至少一个名字，再生成奖状。');
+                StatusManager.setState('名单为空', 'warning', '生成', '请先输入、粘贴或导入至少一个姓名。');
                 return null;
             }
             return parsed.names;
@@ -10044,16 +10042,16 @@ window.addEventListener("blur", endDrag);
         async function batchGen(signal) {
             if (centering) return;
             if (isGenerating) {
-                StatusManager.log('正在生成，请等生成结束后开始下一批', 'warning');
+                StatusManager.log('正在生成，请在本批完成后重试', 'warning');
                 return;
             }
             if (isDownloading) return;
             if (StatusManager.pending.has('模板加载') || StatusManager.pending.has('导入')) {
-                StatusManager.log('模板或名单还在读取。等导入完成后再生成，避免用到上一批的数据。', 'warning');
+                StatusManager.log('正在读取模板或名单，请在读取完成后生成。', 'warning');
                 return;
             }
             if (!template) {
-                StatusManager.setState('还没有模板', 'warning', '生成', '先点「选择图片」或把模板拖进预览区，再生成奖状。');
+                StatusManager.setState('未选择模板', 'warning', '生成', '请点击「选择图片」或将模板拖入预览区。');
                 return;
             }
             var list = readGenerationNames();
@@ -10098,7 +10096,7 @@ window.addEventListener("blur", endDrag);
                 }
                 // 沿用原版绘制路径，避免强制偏向软件绘制造成像素差异。
                 const outputContext = outputCanvas.getContext('2d');
-                if (!outputContext) throw new Error('无法创建导出画布，请换小一点的模板');
+                if (!outputContext) throw new Error('无法创建导出画布，请缩小模板尺寸后重试');
                 let sliceStart = performance.now();
                 var used = Object.create(null);
                 let archive = new MiniZip();
@@ -10151,8 +10149,8 @@ window.addEventListener("blur", endDrag);
                     (deck ? '，共 ' + deck.length + ' 个模板，按姓名分文件夹' : '，尺寸 ' + opt.template.width + ' × ' + opt.template.height + ' px') +
                     (elapsed >= 0.1 ? '，用时 ' + elapsed.toFixed(1) + ' 秒' : '') +
                     (parts.length ? '。已分为 ' + parts.length + ' 个 ZIP' : '') +
-                    (isCurrent ? '。点「下载」保存' + (parts.length ? '全部分包' : total === 1 ? '图片' : ' ZIP') :
-                        '。生成期间编辑内容有变动。点「下载」可确认保存上一批，或按当前设置重新生成');
+                    (isCurrent ? '。点击「下载」保存' + (parts.length ? '全部分包' : total === 1 ? '图片' : ' ZIP') :
+                        '。生成期间设置已更改。可点击「下载」保存上一批，或按当前设置重新生成');
                 StatusManager.setState(isCurrent ? '生成完成' : '上一批奖状已生成', 'success', '生成', detail);
                 completed = true;
             } catch (e) {
@@ -10166,7 +10164,7 @@ window.addEventListener("blur", endDrag);
                     }
                     StatusManager.setState(keptParts ? '生成中断 · 可下载已完成分包' : e?.statusLabel || '生成失败',
                         'error', '生成', (e instanceof Error && e.message ? e.message : '本批未生成成功，请重试') +
-                        (keptParts ? '。已保留 ' + savedCount + '/' + total + ' 张，请点「下载」保存已完成的分包'
+                        (keptParts ? '。已保留 ' + savedCount + '/' + total + ' 张，请点击「下载」保存已完成的分包'
                             : latestBatch ? '。上一批成功的结果已保留' : ''));
                 }
             } finally {
@@ -10261,7 +10259,7 @@ window.addEventListener("blur", endDrag);
                 if (signal?.aborted) return false;
                 if (!(saved?.blob instanceof Blob)) throw new Error('第 ' + (index + 1) + ' 包已被浏览器清理，请重新生成');
                 const filename = '奖状_' + day + '_' + (index + 1) + '-' + total + '.zip';
-                if (!downloadBlob(saved.blob, filename)) throw new Error('第 ' + (index + 1) + ' 包未能发起，请点下载重试');
+                if (!downloadBlob(saved.blob, filename)) throw new Error('第 ' + (index + 1) + ' 包下载未启动，请点击「下载」重试');
                 batch.nextPart++;
                 setProgress(batch.nextPart * 100 / total);
             }
@@ -10283,11 +10281,11 @@ window.addEventListener("blur", endDrag);
             const partCount = batch?.parts.length ?? 0;
             const pendingParts = partCount ? partCount - batch.nextPart : 0;
             if (!names.length && !partCount) {
-                StatusManager.setState('还没有可下载的奖状', 'warning', '下载', '点「批量生成」完成本批奖状后，再点「下载」。');
+                StatusManager.setState('暂无可下载的奖状', 'warning', '下载', '请先点击「批量生成」，完成后再下载。');
                 return;
             }
             if (StatusManager.pending.has('模板加载') || StatusManager.pending.has('导入')) {
-                StatusManager.log('模板或名单还在读取，请等待完成后再下载', 'warning');
+                StatusManager.log('正在读取模板或名单，请在读取完成后下载', 'warning');
                 return;
             }
             let previousBatch = false;
@@ -10350,8 +10348,8 @@ window.addEventListener("blur", endDrag);
             } catch (e) {
                 if (!signal?.aborted) {
                     StatusManager.setState(partCount ? '分包下载未完成' : names.length === 1 ? '图片准备失败' : '打包失败', 'error', '下载',
-                        partCount ? (e instanceof Error ? e.message : '这次下载未启动，请重试') :
-                            '这次下载未启动。已生成的奖状还在，可以重新点「下载」。');
+                        partCount ? (e instanceof Error ? e.message : '下载未启动，请重试') :
+                            '下载未启动。生成结果已保留，请重新点击「下载」。');
                 }
             } finally {
                 isDownloading = false;
@@ -10397,7 +10395,7 @@ window.addEventListener("blur", endDrag);
             const clipboard = e.clipboardData || window.clipboardData;
             const raw = clipboard?.getData('text') || '';
             if (raw.length > dom.nameText.maxLength) {
-                StatusManager.log('粘贴内容过长，请分几次粘贴', 'warning');
+                StatusManager.log('内容过长，请分批粘贴', 'warning');
                 return;
             }
             const parsed = parseNames(raw);
@@ -10610,7 +10608,7 @@ window.addEventListener("blur", endDrag);
                     .map(family => [family, family]);
                 buildFontDropdown();
                 Dropdown.setLabel('fontSelWrapper', editableTextStyle().family);
-                StatusManager.log(extra.size ? '已加入 ' + extra.size + ' 款本机字体' : '没有其他可用的本机字体', 'success');
+                StatusManager.log(extra.size ? '已加入 ' + extra.size + ' 款本机字体' : '未检测到其他可用的本机字体', 'success');
             } catch (error) {
                 StatusManager.log('浏览器未返回本机字体列表，仍可使用已检测到的字体', 'warning');
             } finally {
@@ -10928,7 +10926,7 @@ window.addEventListener("blur", endDrag);
                 const result = await new window.EyeDropper().open({ signal: sampling.signal });
                 if (!sampling.signal.aborted) setColor(result.sRGBHex);
             } catch (error) {
-                if (error.name !== 'AbortError') StatusManager.log('无法启动屏幕取色，可在取色板里继续调整', 'warning');
+                if (error.name !== 'AbortError') StatusManager.log('无法启动屏幕取色，请使用取色板调整颜色', 'warning');
             } finally {
                 screenSampling = null;
                 screenColorPicker.disabled = false;
@@ -10968,7 +10966,7 @@ window.addEventListener("blur", endDrag);
             if (activeFont) Dropdown.setLabel('fontSelWrapper', dom.fontSelValue);
             else document.getElementById('fontSelLabel').textContent = '系统字体';
             if (!localFont && requestedFont !== 'Microsoft YaHei') {
-                StatusManager.log('当前设备没有「' + requestedFont + '」，已改用「' + (activeFont?.[0] || '系统字体') + '」', 'warning');
+                StatusManager.log('当前设备未检测到「' + requestedFont + '」，已改用「' + (activeFont?.[0] || '系统字体') + '」', 'warning');
             }
             loggedFontSize = sharedFontSize;
             lastLoggedPosition = JSON.stringify([null, currentPositionLabel()]);
@@ -11090,7 +11088,7 @@ window.addEventListener("blur", endDrag);
 
         function assertAssistantWorkspaceReady() {
             if (assistantWorkspaceBusy()) {
-                throw new Error('工作台正忙，请等当前操作完成后再试');
+                throw new Error('工作台忙碌，请在当前操作完成后重试');
             }
         }
 
@@ -11210,12 +11208,12 @@ window.addEventListener("blur", endDrag);
         function assistantStylePatch(values) {
             if (!assistantObject(values) || !Object.keys(values).length ||
                 Object.keys(values).some(key => !/^(?:family|fontSize|color|bold|italic|x|y|dx|dy|xPct|yPct)$/.test(key))) {
-                throw new Error('模型没有给出可用的文字设置');
+                throw new Error('模型未返回有效的文字设置');
             }
             const patch = {};
             if (Object.hasOwn(values, 'family')) {
                 const font = assistantFonts().find(([label, id]) => values.family === label || values.family === id);
-                if (!font) throw new Error('当前设备的字体列表里没有指定字体');
+                if (!font) throw new Error('当前设备未检测到指定字体');
                 patch.family = font[1];
             }
             if (Object.hasOwn(values, 'fontSize')) patch.fontSize = Math.round(assistantNumber(values.fontSize, 1, 4096, '字号'));
@@ -11412,7 +11410,7 @@ window.addEventListener("blur", endDrag);
                 }
                 if (states.size) commitSheetStates(states);
                 text=states.size ? '已调整模板 '+[...states.keys()].map(i=>i+1).join('、')+' 的'+
-                    (scope==='shared'?'统一设置':scope==='all'?'全部姓名':'指定姓名') : '本次没有改动';
+                    (scope==='shared'?'统一设置':scope==='all'?'全部姓名':'指定姓名') : '本次未作更改';
             } else {
                 report=await autoAdjustCards(action,signal);
                 text=report.summary;
@@ -11458,7 +11456,7 @@ window.addEventListener("blur", endDrag);
             }
             let restored = 0, skipped = 0;
             const restoredRecords = [];
-            if (!latest.size) return { text: '当前聊天里没有找到可撤销的这项调整', warning: true };
+            if (!latest.size) return { text: '当前对话中未找到对应的撤销记录', warning: true };
             // 名单先恢复，随后按稳定的奖状标识恢复单张设置。
             const keysBeforeUndo = new Set(state.keys);
             for (const { change, records } of latest.values()) {
@@ -12156,7 +12154,7 @@ window.addEventListener("blur", endDrag);
                     : '已自适应调整 ' + centered + ' 张奖状' + (reduced ? '，其中 ' + reduced + ' 张已缩小字号' : '')) +
                     (kept ? '，保留 ' + kept + ' 张单独调整过的奖状' : '') +
                     (skipped.length ? '。横线不明确，已跳过：' + skipped.join('、') : '') +
-                    (clipped ? '。有 ' + clipped + ' 张没有足够空间，已保留原位置' : '');
+                    (clipped ? '。有 ' + clipped + ' 张空间不足，已保留原位置' : '');
                 if (!inspect) StatusManager.log(summary,skipped.length || clipped ? 'warning' : allProtected ? 'info' : 'success');
                 const offset=Number.isSafeInteger(action.offset) && action.offset>=0 ? action.offset : 0;
                 return {summary,issues:issues.slice(offset,offset+60),total:issues.length,offset,more:issues.length>offset+60};
@@ -12318,7 +12316,7 @@ window.addEventListener("blur", endDrag);
                     tolerance: Math.max(1, Math.round(canvasSize * .06)) });
                 count++;
             }
-            if (!count) return '没有使用统一位置的奖状，已保留单独调整';
+            if (!count) return '所有奖状均已单独调整，原位置已保留';
             if (sharedOnly) {
                 const previous = { x: state.shared.x, y: state.shared.y };
                 state.shared.x = Math.round(middle);
@@ -12384,7 +12382,7 @@ window.addEventListener("blur", endDrag);
                 for (const name of names) {
                     const first = state.names.indexOf(name);
                     if (first < 0 || first !== state.names.lastIndexOf(name)) {
-                        throw new Error('名单里找不到要移除的姓名，或存在重名');
+                        throw new Error('待移除的姓名不存在或有重名');
                     }
                     state.names.splice(first, 1);
                 }
@@ -12594,7 +12592,7 @@ window.addEventListener("blur", endDrag);
             let text = [...notes, ...values].join('，');
             if (!merged.changes.length && !changedView && actions.some(action => action.op !== 'inspect')) {
                 const layoutNotes = notes.filter((_, index) => ['inspect', 'align', 'fit'].includes(actions[index].op));
-                text = [...layoutNotes, '本次没有改动'].join('。');
+                text = [...layoutNotes, '本次未作更改'].join('。');
             }
             return { text, moveView,
                 batch: { templateVersion: sheetSetId, changes: historyChanges } };
@@ -12612,7 +12610,7 @@ window.addEventListener("blur", endDrag);
             await waitForAssistantWorkspace(signal);
             if (signal.aborted) return false;
             if (action !== 'generate') {
-                if (!latestBatch) throw new Error('还没有可下载的奖状，请先生成。');
+                if (!latestBatch) throw new Error('暂无可下载的奖状，请先生成。');
                 if (!isCurrentExportBatch(latestBatch)) {
                     throw new Error('当前内容与上一批成品的设置不同。可以重新生成，或从页面的「下载」确认下载上一批。');
                 }
@@ -12686,7 +12684,7 @@ window.addEventListener("blur", endDrag);
             <button type="button" id="chatLoadOlder" hidden>加载更早消息</button>
             <div class="chat-msg assistant" id="chatGreeting">
                 <div class="chat-welcome-mark" aria-hidden="true">✦</div>
-                <span><strong>琪琪大王，今天想聊点什么？</strong></span>
+                <span><strong>琪琪大王，请输入问题或操作指令</strong></span>
             </div>
         </div>
     </div>
@@ -12697,7 +12695,7 @@ window.addEventListener("blur", endDrag);
                     <span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i></span>
                     <span id="voiceCaptionText" role="status"></span>
                 </div>
-        <input type="text" id="chatInput" maxlength="8000" placeholder="发条消息…" aria-label="聊天消息" data-act-keydown="chatSend">
+        <input type="text" id="chatInput" maxlength="8000" placeholder="输入消息…" aria-label="聊天消息" data-act-keydown="chatSend">
             </div>
 <button type="button" class="mic-btn" id="micBtn" data-act-click="mic" data-tip="开始语音输入" aria-label="开始语音输入"><svg class="studio-icon i-mic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-mic"/></svg><svg class="studio-icon i-stop" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-stop"/></svg></button>
 <button class="send-btn" id="chatSendBtn" data-act-click="chatSend" aria-label="发送消息"><svg class="studio-icon i-send" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-send"/></svg></button>
@@ -13243,7 +13241,7 @@ function providerError(status, data, vendor, provider = vendor?.key) {
     if (!provider || provider === 'workers') {
         if (Number(code) === 3036) return { status: 429, text: 'Workers AI 的今日免费额度已用完。' };
         if (Number(code) === 3040) return { status: 429, text: 'Workers AI 当前容量不足，请稍后重试。' };
-        if (Number(code) === 5035) return { status: 403, text: '此模型需要 Workers 付费计划，请换一个模型。' };
+        if (Number(code) === 5035) return { status: 403, text: '此模型需要 Workers 付费计划，请选择其他模型。' };
     }
     if (miniCode === 1004) return { status: 401, text: _httpErrMsg(401, vendor) };
     if (miniCode === 1002 || miniCode === 1039) return { status: 429, text: _httpErrMsg(429, vendor) };
@@ -13253,7 +13251,7 @@ function providerError(status, data, vendor, provider = vendor?.key) {
     }
     if (miniCode) return { status, text: 'MiniMax 暂时未能完成请求（' + miniCode + '）。' };
     if (code === 'model_not_found' || code === 'model_not_available') {
-        return { status: status >= 400 ? status : 404, text: '当前模型不可用，或 API Key 没有该模型的权限。' };
+        return { status: status >= 400 ? status : 404, text: '当前模型不可用，或 API Key 无权访问该模型。' };
     }
     if (status >= 400) return { status, text: _httpErrMsg(status, vendor) };
     return error ? { status, text: '平台返回了错误，请稍后重试或切换模型。' } : null;
@@ -13262,7 +13260,7 @@ function providerError(status, data, vendor, provider = vendor?.key) {
 // 按字节限制响应，避免整份异常响应进入 JSON 解析和聊天 DOM。
 async function readChatResponse(response, byteLimit, acceptStream) {
     const isStream = acceptStream && response.headers.get('content-type')?.includes('text/event-stream');
-    if (!response.body) throw new Error('接口没有返回响应内容');
+    if (!response.body) throw new Error('接口未返回响应内容');
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8', { fatal: true });
     let bytes = 0, buffer = '', reply = '', reason = '', fragments = [], finished = false, streamError = null;
@@ -13456,15 +13454,15 @@ async function requestChat(config, messages, maxTokens, timeout, connectionCheck
         if (connectionCheck && !reply && outputLimited) return null;
         if (connectionCheck && (choice?.finish_reason === 'refusal' ||
                 (message && !chatText(message.content) && !chatText(message.text) && chatText(message.refusal)))) {
-            throw Object.assign(new Error('模型拒绝了这次测试，暂时无法确认聊天可用。'), { code: 'model-refused-check' });
+            throw Object.assign(new Error('模型拒绝了测试请求，暂时无法确认对话功能是否可用。'), { code: 'model-refused-check' });
         }
         if (!reply) {
             if (choice?.finish_reason === 'content_filter' || data?.promptFeedback?.blockReason) {
-                throw new Error('平台未提供文字回复，可以调整表述后再试。');
+                throw new Error('平台未返回文字回复，请调整表述后重试。');
             }
             throw new Error(outputLimited
-                ? '模型用完了这次的回复额度。试试把问题拆短一点，或换个模型。'
-                : '这次没收到文字回复。可以再试一次，或换个模型。');
+                ? '已达到回复长度上限，请拆分问题或切换模型。'
+                : '未收到文字回复，请重试或切换模型。');
         }
         return connectionCheck ? reply : { text: reply, truncated: outputLimited };
     } finally {
@@ -13799,7 +13797,7 @@ function describeChatError(e, config, timeout) {
         var vendor = VendorRegistry.byUrl(config.url);
         if (vendor?.key === 'glm') return verificationGuidance(e, false, vendor)[0] + '。';
         return vendor
-            ? '暂时无法连接' + vendor.name + '，请检查网络或换个平台重试。'
+            ? '暂时无法连接' + vendor.name + '，请检查网络或切换平台后重试。'
             : '站点聊天服务暂时不可用，请稍后重试。';
     }
     return message || '连接未完成，请重试。';
@@ -14158,7 +14156,7 @@ function setWorkspaceOrbit(active, immediate = false) {
     const bubble = document.getElementById('chatBubble');
     const flow = bubble.querySelector('.control-flow');
     bubble.toggleAttribute('data-workspace-control', active);
-    bubble.dataset.tip = active ? '小助手正在后台操作' : (bubble.dataset.statusTip || '打开小助手');
+    bubble.dataset.tip = active ? '小助手后台运行中' : (bubble.dataset.statusTip || '打开小助手');
     bubble.setAttribute('aria-label', active ? bubble.dataset.tip : (bubble.dataset.statusLabel || '小助手'));
     bubble.setAttribute('aria-busy', String(active));
     if (active || immediate) orbitReportPending = false;
@@ -14426,14 +14424,14 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
                         /(?:^|[。！\n，])\s*(?:好的[，,。\s]*)?(?:我|系统|软件)?(?:已|帮你|为你).{0,32}(?:调整|修改|切换|更改|生成|下载|设置|移动|保存|居中|撤销|加粗|删除|恢复|更新|处理|完成|改为|设为|改成|调成)(?!的)/u.test(answer) ||
                         /^(?:done|completed|successfully (?:changed|updated|applied|generated|downloaded))\b/i.test(answer);
                     if (!executed && claim && !outcomes.length) {
-                        if (readOnly && !warning) return {text:'已查询工作台信息，没有修改奖状。',batches,warning:false,operated:false};
-                        return incomplete('未收到成功执行的操作，工作台没有改动。请明确指定要执行的操作后重试。');
+                        if (readOnly && !warning) return {text:'已查询工作台信息，奖状未修改。',batches,warning:false,operated:false};
+                        return incomplete('操作未执行，工作台未更改。请明确操作要求后重试。');
                     }
                     if (warning && outcomes.length) return incomplete('');
                     if (claim && outcomes.length) return {text:withWorkspaceReport(''),batches,warning,operated:operating};
                     if (!tools && !executed && !outcomes.length && /(?:帮我|请|给我|把|将|改成|调整|下载|生成|切换|移动|居中|撤销)/u.test(text))
-                        return incomplete('此模型没有返回有效操作，工作台未改动。'+(claim?'':answer));
-                    return {text:withWorkspaceReport(answer)||'模型没有返回可显示的回复，请重试',batches,warning,truncated:result.truncated,operated:operating};
+                        return incomplete('此模型未返回有效操作，工作台未改动。'+(claim?'':answer));
+                    return {text:withWorkspaceReport(answer)||'模型未返回可显示的回复，请重试',batches,warning,truncated:result.truncated,operated:operating};
                 }
             }
             const calls=workspaceCalls(result.toolMessage);
@@ -14575,7 +14573,7 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
                         if (!vision) { results.push('预览图片不可用。可使用字体测量、坐标和名单继续。'); continue; }
                         if (image) { results.push('一次只能读取一张预览，请在下一轮读取另一张'); continue; }
                         const snapshot = workspace.context(false, true, action.target, context.baseline);
-                        if (!snapshot.image) { results.push('当前没有可供读取的模板'); continue; }
+                        if (!snapshot.image) { results.push('暂无可读取的模板'); continue; }
                         image = snapshot.image;
                         results.push({ preview: snapshot.data.image, template: snapshot.data.template });
                     } else if (action.op === 'findLines') {
@@ -14663,7 +14661,7 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
             if (!roundFailed && !writes.length) readOnly=true;
             if (committedWrite) { lastWritePlan=writePlan; executed=true; }
             if (result.toolMessage.plain && !roundFailed && plan.actions.every(a=>!assistantReadActions.has(a.op))) {
-                return {text:withWorkspaceReport('') || '本次没有改动',batches,warning,operated:operating};
+                return {text:withWorkspaceReport('') || '本次未作更改',batches,warning,operated:operating};
             }
             if (roundFailed) failedPlans.set(actionPlan, failures + 1);
             else failedPlans.delete(actionPlan);
@@ -14692,7 +14690,7 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
             }
         }
         if (controller.signal.reason === workspacePageExit) throw workspacePageExit;
-        return { text: withWorkspaceReport(invalidPlan) || '模型没有完成回复，请重试',
+        return { text: withWorkspaceReport(invalidPlan) || '模型回复未完成，请重试',
             batches, warning: true, operated: operating };
     } catch (error) {
         if (controller.signal.reason === workspacePageExit) {
@@ -14723,7 +14721,7 @@ window.kkdw_send = async function () {
     }
     if ((config?.key !== '__default__' && config?.key?.length >= 12 && text.includes(config.key)) ||
         /\b(?:sk-proj-|sk-svcacct-|sk-or-v1-|sk-ant-|gsk_|AIza|nvapi-|csk-|hf_|xai-)[A-Za-z0-9_-]{20,}\b/.test(text)) {
-        reportChatIssue('消息里可能含有 API Key，请移除后再发。连接用的 Key 可以粘贴到连接设置。', '消息未发送');
+        reportChatIssue('消息中可能包含 API Key，请移除后再发送。请在连接设置中填写 API Key。', '消息未发送');
         return;
     }
     if (!config) {
@@ -15096,7 +15094,7 @@ function showDraftVendor(vendorKey) {
             if (_savingKey) return;
             const changed = !option.classList.contains('selected');
             Dropdown.select(option);
-            if (changed) window.certLog?.(manual ? '连接设置已切换到手动填写模型 ID'
+            if (changed) window.certLog?.(manual ? '连接设置已切换至手动填写模型 ID'
                 : '连接设置已选模型「' + model.name + '」', 'success');
             setSetupMessage('');
             syncSetupAction();
@@ -15216,25 +15214,25 @@ function verificationGuidance(error, useBackend, vendor) {
     if (navigator.onLine === false) return ['设备未联网，请恢复网络后重试', '确认设备能够打开其他网页后，再回到连接设置重新验证'];
     if (!useBackend && vendor?.key === 'glm' && error instanceof TypeError) {
         return ['请检查网络，并确认智谱 API 是否允许浏览器直连',
-            '浏览器未收到可读取的接口响应，暂时无法区分网络异常与跨域访问限制，也无法确认 Key 或模型是否有效。可在浏览器开发者工具的「网络」面板查看请求是否因跨域预检被拦截。若确认直连受限，可在站点后端配置智谱，再选「站点默认」。如需浏览器直连，可试 DeepSeek、百炼、Kimi、MiniMax 或 OpenRouter'];
+            '浏览器未收到可读取的接口响应，暂时无法区分网络异常与跨域访问限制，也无法确认 Key 或模型是否有效。可在浏览器开发者工具的「网络」面板查看请求是否因跨域预检被拦截。若确认直连受限，可在站点后端配置智谱，再选择「站点默认」。如需浏览器直连，可选择 DeepSeek、百炼、Kimi、MiniMax 或 OpenRouter'];
     }
     if (error?.code === 'model-refused-check') return ['模型拒绝了验证请求，请重试或切换模型',
-        '接口已响应，模型拒绝了测试消息，因此暂时无法确认聊天可用'];
+        '接口已响应，但模型拒绝了测试请求，暂时无法确认对话功能是否可用'];
     if (error?.code === 'verification-no-text') return ['接口已响应，但模型未返回文字，请重试或切换模型',
         '接口返回了响应，但本次验证未得到文字回复，连接设置未更新'];
     if (!useBackend && error?.code === 'browser-restricted') return ['当前 Claude 组织不允许浏览器直连，请通过站点后端连接',
-        '在站点后端配置 Claude 后，再选「站点默认」验证连接'];
+        '在站点后端配置 Claude 后，再选择「站点默认」验证连接'];
     if (!useBackend && (error?.code === 'deployment-not-found' || (vendor?.key === 'azure' && error?.status === 404))) {
         return ['请核对 Azure 资源地址和部署名', '在 Azure 控制台确认部署属于所填资源，并复制部署名后重试'];
     }
     if (error?.name === 'AbortError' || error?.status === 504) return ['连接响应超时，请重试', useBackend
         ? '若持续超时，请检查站点后端的请求日志及其到模型平台的网络连通性'
-        : '若持续超时，可先查看平台服务状态，再试同平台的其他模型'];
+        : '若持续超时，请检查平台服务状态或切换至同平台的其他模型'];
     if (error instanceof TypeError) return useBackend
         ? ['站点聊天服务暂时无法连接，请稍后重试', '请确认站点页面能正常刷新。若页面正常，检查站点聊天接口是否已部署并可访问']
-        : ['请检查网络或换个平台重试', ['claude', 'azure', 'bedrock'].includes(vendor?.key)
+        : ['请检查网络或切换平台后重试', ['claude', 'azure', 'bedrock'].includes(vendor?.key)
             ? '浏览器未收到可读取的响应。请检查网络与平台访问设置，确认直连受限后可改用「站点默认」'
-            : '先确认能打开所选平台的网页。若仍无法验证，可切换到另一个支持浏览器直连的平台'];
+            : '请确认所选平台的网站可访问。若仍无法验证，可切换至其他支持浏览器直连的平台'];
     switch (error?.status) {
         case 401: return useBackend
             ? ['站点授权异常，请联系站点管理员', '请在站点后端核对所用平台的 API Key 是否有效，以及环境变量是否已在当前部署生效']
@@ -15242,7 +15240,7 @@ function verificationGuidance(error, useBackend, vendor) {
         case 402: return ['可用额度不足，请检查平台账户', '在平台控制台查看余额和模型用量，确认账户仍有可用额度'];
         case 403: return useBackend
             ? ['站点缺少访问权限，请联系站点管理员', '请检查站点正在使用的账户及 API Key 是否拥有目标模型的调用权限']
-            : ['平台拒绝访问，请检查模型权限', '在平台控制台核对账户和 Key 的权限。若只有部分模型可用，请选一个已授权的模型验证'];
+            : ['平台拒绝访问，请检查模型权限', '在平台控制台核对账户和 Key 的权限。若只有部分模型可用，请选择已授权的模型进行验证'];
         case 404: return useBackend
             ? ['站点聊天接口不可用，请联系站点管理员', '请检查当前部署是否包含 /api/chat，并确认后端配置的模型仍可调用']
             : ['所选模型不可用，请切换模型', '在平台控制台确认模型 ID 和可用状态，或选用列表中的其他模型'];
@@ -15334,7 +15332,7 @@ window.kkdw_saveKey = async function () {
     try {
         if (draft.useBackend) {
             const backend = await getSiteConfig(verification.controller);
-            if (!backend) throw Object.assign(new Error('站点还没有配置聊天后端'), { code: 'site-config-missing' });
+            if (!backend) throw Object.assign(new Error('站点未配置聊天后端'), { code: 'site-config-missing' });
             candidate = backend;
             label = candidate.model || label;
             syncApiRoute();
@@ -15349,9 +15347,9 @@ window.kkdw_saveKey = async function () {
         var stored = saveApiConfig(candidate);
         returnToChat(matchMedia('(pointer: fine)').matches ? 'chatInput' : 'chatApiStatusBtn');
         const storageHint = stored ? '' : draft.useBackend
-            ? ' 浏览器无法清除原来保存的 Key。' : ' 浏览器未能保存 Key，重新打开网页后需要再填一次。';
+            ? ' 浏览器无法清除已保存的 API Key。' : ' 浏览器未能保存 API Key，下次打开页面时需重新填写。';
         setChatStatus(confirmed ? 'ok' : 'unverified', confirmed ? '' : '接口已响应，模型尚未返回文字', requestId);
-        appendChatMsg('assistant', label + (confirmed ? ' 已连接。' : ' 已收到接口响应，发条消息就能确认它能否正常回复。') + storageHint);
+        appendChatMsg('assistant', label + (confirmed ? ' 已连接。' : ' 已收到接口响应，请发送消息验证对话功能。') + storageHint);
         if (window.certLog) window.certLog(confirmed ? '小助手已连接 ' + label : label + ' 有响应，等待文字回复验证',
             confirmed ? 'success' : 'warning');
     } catch (e) {
@@ -15456,18 +15454,18 @@ function setMicVisual(state) {
     const input = document.getElementById('chatInput');
     const button = document.getElementById('micBtn');
     const label = state ? '停止语音输入' : micPermission?.state === 'denied'
-        ? '麦克风已禁用，请在网站设置中允许' : '开始语音输入';
+        ? '麦克风已禁用，请在网站设置中允许访问麦克风' : '开始语音输入';
     if (state) row.dataset.micState = state;
     else delete row.dataset.micState;
     button.classList.toggle('recording', !!state);
-    button.dataset.tip = label;
+    button.dataset.tip = !state && micPermission?.state === 'denied' ? '麦克风已禁用' : label;
     button.setAttribute('aria-label', label);
     document.getElementById('voiceCaption').hidden = !state;
     document.getElementById('voiceCaptionText').textContent = {
         starting: micPermission?.state === 'prompt' && _micRec ? '请允许使用麦克风' : '正在开启麦克风',
         listening: '正在听写'
     }[state] || '';
-    input.placeholder = state === 'listening' ? '说点什么…' : '发条消息…';
+    input.placeholder = state === 'listening' ? '请开始说话…' : '输入消息…';
 }
 
 function stopMic() {
@@ -15964,7 +15962,7 @@ async function probeChatAtStartup() {
             if (requestId !== chatRequestId) return;
             if (!config) {
                 if (apiConfig) throw new Error('站点的聊天后端已不可用');
-                return setChatStatus('idle', '还没有连接聊天模型', requestId);
+                return setChatStatus('idle', '未连接聊天模型', requestId);
             }
             if (apiConfig?.model !== config.model || apiConfig?.provider !== config.provider) failedTurn = null;
             apiConfig = config;
@@ -16180,8 +16178,8 @@ window.kkdw_init = kkdw_init;
         console.error('[boot] 聊天初始化失败', error);
         const bubble = document.getElementById('chatBubble');
         bubble.disabled = true;
-        bubble.dataset.tip = '小助手启动失败，请刷新页面';
-        bubble.setAttribute('aria-label', bubble.dataset.tip);
+        bubble.dataset.tip = '小助手启动失败';
+        bubble.setAttribute('aria-label', '小助手启动失败，请刷新页面');
     }
 })();
 </script>
