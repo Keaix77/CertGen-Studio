@@ -6729,7 +6729,7 @@ input:focus, select:focus, textarea:focus {
                                 </svg>
                             </button>
                             <span class="preview-reset-slot" id="previewResetSlot" inert>
-                                <button type="button" id="previewCardReset" class="preview-card-reset" data-act-click="resetCardPosition" data-tip="撤销当前单独调整" aria-label="撤销本张单独调整，恢复统一设置">
+                                <button type="button" id="previewCardReset" class="preview-card-reset" data-act-click="resetCardPosition" data-tip="撤销本张单独调整，恢复统一设置" aria-label="撤销本张单独调整，恢复统一设置">
                                     <span class="preview-key-cap" aria-hidden="true"></span>
                                     <svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                                         <path d="M8.5 3.7 3 9.1l5.5 5.3M4 9.1h10.1c4.4 0 6.9 2.1 6.9 5.7 0 3.1-2.6 5-6.1 5h-4"/>
@@ -7967,11 +7967,15 @@ input:focus, select:focus, textarea:focus {
             setTextPosition(dx ? x + dx : undefined, dy ? y + dy : undefined);
         }
 
-        // 手动统一定位时清除居中补偿，保留单独调整的完整坐标（兼容旧草稿）。
+        // 只清除实际移动方向的居中补偿，保留各模板另一轴的位置和独立奖状的完整坐标。
         function applySharedPosition(shared, overrides, size, x, y) {
             for (const [key, item] of overrides) {
                 if (!hasIndividualEdit(item)) {
-                    if (item.autoSize) overrides.set(key, {fontSize:item.fontSize, autoSize:true});
+                    if ((x == null || !item.autoX) && (y == null || !item.autoY)) continue;
+                    const rest = { ...item };
+                    if (x != null) { delete rest.x; delete rest.autoX; }
+                    if (y != null) { delete rest.y; delete rest.autoY; }
+                    if (rest.autoX || rest.autoY || rest.autoSize) overrides.set(key, rest);
                     else overrides.delete(key);
                 } else if (item.x == null || item.y == null || item.autoX || item.autoY) {
                     const fixed = { ...item, x:item.x ?? shared.x, y:item.y ?? shared.y };
@@ -7980,8 +7984,8 @@ input:focus, select:focus, textarea:focus {
                     overrides.set(key, fixed);
                 }
             }
-            shared.x = Math.min(x, size.width);
-            shared.y = Math.min(y, size.height);
+            if (x != null) shared.x = Math.min(x, size.width);
+            if (y != null) shared.y = Math.min(y, size.height);
         }
 
         function setTextPosition(x, y) {
@@ -7994,25 +7998,19 @@ input:focus, select:focus, textarea:focus {
                 if (bounded !== visible[key]) changes[key] = bounded;
             }
             if (!Object.keys(changes).length) return false;
-            const position = { ...visible, ...changes };
-            // 仅在坐标实际改变时恢复单独调整，自动居中补偿不触发。
             const key = currentCardKey();
-            if (template && key && cardKeys.length > 1 && positionEditKey !== key &&
-                hasIndividualEdit(cardOverrides.get(key))) {
-                positionEditKey = key;
-                updateCardPositionControls(key);
-            }
             if (editableCardKey(key)) {
                 // 两个轴是同一个位置。即使仅修改一轴，也保存另一轴目前的实际值。
-                updateCardOverride(position);
+                updateCardOverride({ ...visible, ...changes });
             } else {
+                releaseCurrentOverride(key);
                 const shared = { x:textX, y:textY };
-                applySharedPosition(shared, cardOverrides, size, position.x, position.y);
+                applySharedPosition(shared, cardOverrides, size, changes.x, changes.y);
                 textX = shared.x;
                 textY = shared.y;
                 for (const slot of sheets) {
                     if (slot === sheets[sheetIndex]) continue;
-                    applySharedPosition(slot.shared, slot.overrides, slot, textX, textY);
+                    applySharedPosition(slot.shared, slot.overrides, slot, changes.x, changes.y);
                 }
             }
             scheduleDraftSave();
@@ -8422,7 +8420,7 @@ input:focus, select:focus, textarea:focus {
             applyRenderSettings(s);
             restoreLegacyLinePositions(record.nameLine);
             positionEditKey = null;
-            lastPreviewKey = cardKeys[previewIndex] || null;
+            lastPreviewKey = null;
             styleControlKey = undefined;
             resetColorDraft(false);
 
@@ -9033,6 +9031,8 @@ input:focus, select:focus, textarea:focus {
                 _cacheParsed = parseNames(raw);
                 _cacheRaw = raw;
                 const { counts, keys } = keyedNames(_cacheParsed.names);
+                // 从单人名单恢复多人模式时，当前姓名可能未变，但需要重新判断独立设置。
+                if (cardKeys.length === 1 && keys.length > 1) lastPreviewKey = null;
                 if (cardKeys.length > 1 && keys.length < 2) positionEditKey = null;
                 cardKeys = keys;
                 // 同名项按出现顺序区分。数量变化时，旧坐标无法安全对应到其中哪一张。
@@ -9092,11 +9092,19 @@ input:focus, select:focus, textarea:focus {
         function textScopeLabel() {
             return editableCardKey() ? '第 ' + (previewIndex + 1) + ' 张 · ' : '';
         }
+        // 只在实际写入统一设置时解除当前张，切换模式和预览都保留原记录。
+        function releaseCurrentOverride(key) {
+            if (!key || editableCardKey(key) || !hasIndividualEdit(cardOverrides.get(key))) return false;
+            cardOverrides.delete(key);
+            updateCardPositionControls(key);
+            return true;
+        }
         function updateCardOverride(changes) {
             const key = currentCardKey();
             const previous = cardOverrides.get(key);
             if (!editableCardKey(key)) {
-                // 和小助手的 shared 操作一致，统一改样式不能覆盖单独调整过的奖状。
+                releaseCurrentOverride(key);
+                // 其他独立奖状保留原样式。
                 const shared=textStyleFor();
                 for (const [id,item] of cardOverrides) {
                     if (!hasIndividualEdit(item)) continue;
@@ -9127,22 +9135,31 @@ input:focus, select:focus, textarea:focus {
             spectrumDrag = null;
             resetColorDraft(false);
         }
+        // 只有一个姓名时没有模式按钮，已有独立设置仍按单张处理。
+        function singleFitTarget(key, editKey, overrides, count) {
+            return Boolean(key && (editKey === key || (count === 1 && hasIndividualEdit(overrides.get(key)))));
+        }
         function updateCardPositionControls(key = currentCardKey()) {
+            const adjusted = Boolean(template && key && hasIndividualEdit(cardOverrides.get(key)));
             if (lastPreviewKey !== key) {
                 lastPreviewKey = key;
-                positionEditKey = null;
+                positionEditKey = adjusted ? key : null;
             }
             const available = Boolean(template && key && cardKeys.length > 1);
             if (!available) positionEditKey = null;
             const editing = available && positionEditKey === key;
-            const adjusted = Boolean(template && key && hasIndividualEdit(cardOverrides.get(key)));
             const button = document.getElementById('previewCardEdit');
             button.inert = button.hidden = !available;
             button.setAttribute('aria-pressed', String(editing));
-            button.dataset.tip = editing ? '切换为统一调整' : '开启单独调整';
-            const oneCard = cardKeys.length === 1 && sheets.length <= 1;
-            lineFit.dataset.tip = editing || oneCard ? '单张自适应' : '批量自适应';
-            lineFit.setAttribute('aria-label', editing || oneCard ? '单张自适应，仅调整当前奖状' : '批量自适应，保留单独调整');
+            button.dataset.tip = editing ? '切换为统一调整' :
+                adjusted ? '开启单独调整。本张设置已保留，继续统一修改将覆盖本张设置' : '开启单独调整';
+            button.setAttribute('aria-label', available && adjusted && !editing
+                ? '单独调整，本张设置已保留，继续统一修改将覆盖本张设置' : '单独调整');
+            const singleFit = singleFitTarget(key, positionEditKey, cardOverrides, cardKeys.length) || (cardKeys.length === 1 && sheets.length <= 1);
+            lineFit.dataset.tip = singleFit ? '单张自适应' : '批量自适应';
+            if (!singleFit && adjusted) lineFit.dataset.tip = '批量自适应，当前张恢复统一';
+            lineFit.setAttribute('aria-label', singleFit ? '单张自适应，仅调整当前奖状' :
+                adjusted ? '批量自适应，当前张恢复统一，保留其他单独调整' : '批量自适应，保留单独调整');
             document.getElementById('previewResetSlot').inert = !adjusted;
             document.getElementById('previewCardTools').hidden = !template || (!key && sheets.length < 2);
             syncEditableStyle();
@@ -9156,7 +9173,7 @@ input:focus, select:focus, textarea:focus {
             positionEditKey = closing ? null : key;
             refreshText();
             scheduleDraftSave();
-            StatusManager.log(closing ? '已切回统一调整模式' : '已开启单独调整 · 第 ' + (previewIndex + 1) + ' 张「' + currentPreviewName() + '」', 'success');
+            StatusManager.log(closing ? (hasIndividualEdit(cardOverrides.get(key)) ? '已切回统一调整，实际调整后本张将恢复统一' : '已切回统一调整模式') : '已开启单独调整 · 第 ' + (previewIndex + 1) + ' 张「' + currentPreviewName() + '」', 'success');
         }
         function resetCardPosition() {
             const key = currentCardKey();
@@ -9587,7 +9604,10 @@ input:focus, select:focus, textarea:focus {
                     dom.previewResolutionValue.dataset.widthSample = '0'.repeat(digits-1)+' × 0';
                 } else delete dom.previewResolutionValue.dataset.widthSample;
                 if (!recovery) {
-                    if (sheets.length) showSheet(sheets[sheetIndex]);
+                    if (sheets.length) {
+                        showSheet(sheets[sheetIndex]);
+                        lastPreviewKey = null;
+                    }
                     else {
                         if (_previewPos) positionRatio = _previewPos;
                         applyPositionRatio(img);
@@ -11259,7 +11279,10 @@ window.addEventListener("blur", endDrag);
         }
 
         function assistantSelect(state, index) {
-            if (index !== state.index) state.editKey = null;
+            if (index !== state.index) {
+                const key = state.keys[index];
+                state.editKey = state.keys.length > 1 && hasIndividualEdit(state.overrides.get(key)) ? key : null;
+            }
             state.index = index;
         }
 
@@ -11364,12 +11387,13 @@ window.addEventListener("blur", endDrag);
             const before=deckSnapshot();
             if (action.op==='autoAdjust' && (action.scope==='current' || action.sheet===undefined)) {
                 const initial=context.baseline, live=before[sheetIndex];
-                const editing=Boolean(initial.editKey && initial.editKey===initial.keys[initial.index]);
-                if (action.scope===undefined && editing!==Boolean(live.editKey && live.editKey===live.keys[live.index]))
+                const editing=singleFitTarget(initial.keys[initial.index],initial.editKey,initial.overrides,initial.keys.length);
+                if (action.scope===undefined && editing!==singleFitTarget(live.keys[live.index],live.editKey,live.overrides,live.keys.length))
                     throw Error('单独调整模式已切换，已停止自适应，请确认范围后重试');
-                if ((editing || action.scope==='current') && (!initial.keys[initial.index] ||
+                if ((editing || action.scope==='current' || hasIndividualEdit(initial.overrides.get(initial.keys[initial.index])) ||
+                    hasIndividualEdit(live.overrides.get(live.keys[live.index]))) && (!initial.keys[initial.index] ||
                     assistantReferenceIndex(initial,live)!==live.index))
-                    throw Error('当前奖状已切换，已停止单张自适应，请重新选择');
+                    throw Error('当前奖状已切换，已停止自适应，请重新选择');
             }
             const changes=[];
             let text,report;
@@ -11918,7 +11942,7 @@ window.addEventListener("blur", endDrag);
             return {x,y,bounds,fontSize,lineTop};
         }
 
-        async function fitSheet(slot,line,area,names,keys,singleIndex=null,signal) {
+        async function fitSheet(slot,line,area,names,keys,singleIndex=null,signal,rejoin=null) {
             const measure = document.createElement('canvas').getContext('2d');
             measure.textAlign = 'center';
             measure.textBaseline = 'middle';
@@ -11933,9 +11957,10 @@ window.addEventListener("blur", endDrag);
             while (maxSize>1 && fitRise(slot.width,maxSize)>line.lineY) maxSize--;
             for (let i=singleIndex ?? 0;i<(single ? singleIndex+1 : names.length);i++) {
                 const key=keys[i], old=slot.overrides.get(key);
-                const style=slotStyle(slot,key);
+                // 当前张用统一样式试算，成功才替换独立记录。
+                const style=slotStyle(slot,key === rejoin ? null : key);
                 const preserve = () => ({...old, x:style.x, y:style.y, fontSize:style.fontSize});
-                if (!single && hasIndividualEdit(old)) {
+                if (!single && key !== rejoin && hasIndividualEdit(old)) {
                     const fixed=preserve();
                     delete fixed.autoX; delete fixed.autoY; delete fixed.autoSize;
                     overrides.set(key,fixed);
@@ -11966,7 +11991,10 @@ window.addEventListener("blur", endDrag);
                     }
                 }
                 if (!best) {
-                    if (!single) overrides.set(key,{...preserve(),autoX:true,autoY:true,autoSize:true});
+                    if (key === rejoin) {
+                        const saved=slotStyle(slot,key);
+                        overrides.set(key,{...old,x:saved.x,y:saved.y,fontSize:saved.fontSize});
+                    } else if (!single) overrides.set(key,{...preserve(),autoX:true,autoY:true,autoSize:true});
                     clipped++;
                     continue;
                 }
@@ -12056,9 +12084,10 @@ window.addEventListener("blur", endDrag);
             if (action.scope!==undefined && (borders || action.scope!=='current' ||
                 (action.sheet!==undefined && action.sheet!=='current'))) throw Error('单张自适应只支持当前模板的当前奖状');
             const followMode = !borders && action.sheet===undefined && action.scope===undefined;
-            const editing = Boolean(positionEditKey && positionEditKey===keys[previewIndex]);
-            const onlyIndependentCard = names.length===1 && sheets.length<=1 && hasIndividualEdit(cardOverrides.get(keys[0]));
-            const single = action.scope==='current' || (followMode && (editing || onlyIndependentCard));
+            const currentOnly = singleFitTarget(keys[previewIndex], positionEditKey, cardOverrides, keys.length);
+            const releaseKey = followMode && !currentOnly && hasIndividualEdit(cardOverrides.get(keys[previewIndex]))
+                ? keys[previewIndex] : null;
+            const single = action.scope==='current' || (followMode && currentOnly);
             const singleIndex = single ? previewIndex : null;
             const startSheet = sheetIndex;
             const active = sheets[sheetIndex] || {file:templateFile,width:template.width,height:template.height,
@@ -12078,7 +12107,8 @@ window.addEventListener("blur", endDrag);
                 await document.fonts.ready;
                 for (const slot of targets) {
                     if (signal?.aborted) throw Error("操作已停止");
-                    const protectedCount = borders || single ? 0 : keys.filter(key => hasIndividualEdit(slot.overrides.get(key))).length;
+                    const rejoin = slot === active ? releaseKey : null;
+                    const protectedCount = borders || single ? 0 : keys.filter(key => key !== rejoin && hasIndividualEdit(slot.overrides.get(key))).length;
                     kept += protectedCount;
                     if (protectedCount === names.length) continue;
                     const image = slot === active ? template : await decodeSheet(slot.file);
@@ -12094,7 +12124,7 @@ window.addEventListener("blur", endDrag);
                         } else {
                             const area=fitArea(image,line,single ? slotStyle(slot,keys[singleIndex]).fontSize : slot.shared.fontSize);
                             if (!area) { skipped.push(slot.file.name); continue; }
-                            result=await fitSheet(slot,line,area,names,keys,singleIndex,signal);
+                            result=await fitSheet(slot,line,area,names,keys,singleIndex,signal,rejoin);
                         }
                     } finally { if (slot!==active) image.removeAttribute('src'); }
                     reduced += result.reduced;
@@ -12104,7 +12134,8 @@ window.addEventListener("blur", endDrag);
                 }
                 if (signal?.aborted) throw Error('操作已停止');
                 if ((single && (sheetIndex!==startSheet || currentCardKey()!==keys[singleIndex])) ||
-                    (followMode && editing!==Boolean(positionEditKey && positionEditKey===currentCardKey())))
+                    (releaseKey && currentCardKey() !== releaseKey) ||
+                    (followMode && currentOnly!==singleFitTarget(currentCardKey(), positionEditKey, cardOverrides, cardKeys.length)))
                     throw Error('预览对象或调整模式已改变，请重新执行自适应调整');
                 if (draftWorkSignature() !== revision) throw Error('排版或名单已更改，请重新操作');
                 for (const [slot,result] of changes) {
@@ -12114,7 +12145,7 @@ window.addEventListener("blur", endDrag);
                 if (changes.some(([slot]) => slot === active)) {
                     const editing = positionEditKey;
                     showSheet(active);
-                    positionEditKey = editing;
+                    positionEditKey = single && centered && keys.length > 1 ? keys[singleIndex] : editing;
                     refreshText();
                 }
                 if (changes.length) saveSettings();
@@ -13781,7 +13812,7 @@ const workspaceToolNotes = `
 - {"op":"readEdits"} 查询本批模板的历史改动，可用 sheet 指定模板号，返回用于撤销的 turn 编号。可用 query、count、offset 缩小范围。
 - {"op":"template","target":5} 切换模板，target 用 1 起的模板号、next 或 previous，保持姓名。要看下一张模板，依次 template 和 preview。仅切换模板不会改变箭头模式。
 - {"op":"arrowMode","mode":"name"} 切换箭头模式，name 为姓名，template 为模板。select 始终只选姓名。
-- {"op":"autoAdjust"} 跟随按钮，开启单独调整时只调整当前奖状，否则批量处理全部模板。{"op":"autoAdjust","scope":"current"} 强制单张，允许重新调整当前独立奖状。明确要求批量时传 sheet:"all"、"current" 或模板号，批量保留独立设置。单张不可与其他模板范围混用。
+- {"op":"autoAdjust"} 跟随按钮，开启单独调整时只调整当前奖状，否则批量处理全部模板，当前张成功后恢复统一，其他独立设置保留。{"op":"autoAdjust","scope":"current"} 强制单张，允许重新调整当前独立奖状。明确要求批量时传 sheet:"all"、"current" 或模板号，批量保留独立设置。单张不可与其他模板范围混用。
 - {"op":"checkBorders","sheet":"all"} 按实际位置检查两侧装饰，返回模板号、页码、姓名、风险方向。只读。offset 从 0 起，每次 60 条。{"op":"fitBorders","sheet":"all"} 只缩小超界姓名，保留坐标、其他姓名和单独调整。两者默认全部模板，横线不确定时跳过。
 - {"op":"text","sheet":3,"scope":"张三","values":{"dy":-5}} 仅改第三个模板的张三。sheet 可用模板号、current 或 all；省略时只编辑当前模板。统一移动所有模板须传 sheet:"all" 和 scope:"shared"。scope 独立指定姓名范围。向上 dy 为负，向左 dx 为负。{"op":"text","sheet":"all","scope":"张三","values":{"bold":true}} 跨模板按姓名改。{"op":"text","sheet":5,"scope":"shared","values":{"fontDelta":1}} 字号加一，保留单独调整。第2个模板全部姓名用 sheet:2、scope:"all"。
 - {"op":"readWorkspace"} 读取模板列表、编号、箭头模式、字号、样式、坐标、模板尺寸、导出设置与可用字体。可用 target 指定奖状；要看实际排版，用 preview。
@@ -14047,7 +14078,7 @@ function reviewWorkspacePlan(actions,signal) {
         if (op==='align' && !params.pages) params.target??='shared';
         if (['inspect','fit'].includes(op) && !params.pages) params.target??=op==='fit'?'shared':'all';
         if (op==='autoAdjust' && a.scope==='current') return (i+1)+'. 单张自适应 · 仅当前奖状';
-        if (op==='autoAdjust' && a.sheet===undefined) return (i+1)+'. 自适应调整 · 执行时开启单独调整则仅处理当前奖状，否则批量处理全部模板';
+        if (op==='autoAdjust' && a.sheet===undefined) return (i+1)+'. 自适应调整 · 开启单独调整时仅处理当前奖状，否则批量处理全部模板并让当前张恢复统一';
         if (['checkBorders','fitBorders'].includes(op)) params.sheet??='all';
         if (op==='names' && a.mode==='replace' && !a.names.length) return (i+1)+'. 清空全部姓名';
         const info=Object.entries({...params,...values}).map(([k,v])=>{
