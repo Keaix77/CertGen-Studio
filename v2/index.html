@@ -6516,7 +6516,7 @@ input:focus, select:focus, textarea:focus {
                     <span class="studio-feedback list-feedback" id="listFeedback" aria-hidden="true"></span>
                     <div class="label-row">
                         <label for="nameText">名单列表</label>
-                        <span class="hint">每行一个，也可用双空格、逗号分隔</span>
+                        <span class="hint">每行一条，也可用双空格或逗号分隔</span>
                     </div>
                     <textarea id="nameText" aria-label="名单" maxlength="300000" placeholder="城东校区&#10;城西校区&#10;城南校区&#10;城北校区"></textarea>
                     <div class="btn-group" style="margin-top: 10px;">
@@ -6728,7 +6728,7 @@ input:focus, select:focus, textarea:focus {
                                     </g>
                                 </svg>
                             </button>
-                            <div id="previewNav" class="preview-nav" role="group" aria-label="切换预览姓名" hidden>
+                            <div id="previewNav" class="preview-nav" role="group" aria-label="切换名单记录" hidden>
                                 <button class="pnav-btn" data-act-click="previewPrev" data-tip="上一张奖状" aria-label="上一张奖状"><span class="preview-key-cap" aria-hidden="true"></span><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15.5 4.25-6.8 6.9a1.2 1.2 0 0 0 0 1.7l6.8 6.9"/></svg></button>
                                 <span id="previewIdx" aria-live="polite">1 / 1</span>
                                 <button class="pnav-btn" data-act-click="previewNext" data-tip="下一张奖状" aria-label="下一张奖状"><span class="preview-key-cap" aria-hidden="true"></span><svg class="studio-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path transform="translate(24 0) scale(-1 1)" d="m15.5 4.25-6.8 6.9a1.2 1.2 0 0 0 0 1.7l6.8 6.9"/></svg></button>
@@ -6794,10 +6794,6 @@ input:focus, select:focus, textarea:focus {
                 </h2>
             </div>
             <div id="columnChoices" class="roster-choices" role="group" aria-labelledby="columnPickerTitle"></div>
-            <div class="column-original">
-                <span><span id="columnOriginalTitle">显示原始数据</span><small id="columnOriginalHint">含表头、序号和备注</small></span>
-                <input id="columnOriginal" type="checkbox" role="switch" aria-controls="columnChoices" aria-labelledby="columnOriginalTitle" aria-describedby="columnOriginalHint">
-            </div>
             <div class="studio-dialog-actions">
                 <div id="columnCount" role="status"></div>
                 <button type="submit" class="studio-dialog-button" value="cancel">取消</button>
@@ -6816,6 +6812,16 @@ input:focus, select:focus, textarea:focus {
             </div>
         </form>
     </dialog>
+    <dialog id="largeBatchDialog" aria-labelledby="largeBatchTitle" aria-describedby="largeBatchDetail">
+        <form method="dialog">
+            <h2 id="largeBatchTitle" class="studio-dialog-title">确认批量生成</h2>
+            <p id="largeBatchDetail"></p>
+            <div class="studio-dialog-actions">
+                <button type="submit" class="studio-dialog-button" value="cancel" autofocus>取消</button>
+                <button type="submit" class="studio-dialog-button confirm" value="generate">开始生成</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="previousBatchDialog" aria-labelledby="previousBatchTitle" aria-describedby="previousBatchDetail">
         <form method="dialog">
             <h2 id="previousBatchTitle" class="studio-dialog-title">下载上一批奖状？</h2>
@@ -6827,14 +6833,14 @@ input:focus, select:focus, textarea:focus {
         </form>
     </dialog>
     <style>
-        :is(#sheetPicker, #columnPicker, #previousBatchDialog, #workspaceReview) { position: fixed; inset: 0; margin: auto;
+        :is(#sheetPicker, #columnPicker, #previousBatchDialog, #largeBatchDialog, #workspaceReview) { position: fixed; inset: 0; margin: auto;
             width: min(340px, calc(100% - 32px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
             box-sizing: border-box; padding: 20px; overflow: auto; overscroll-behavior: contain;
             border: 1px solid var(--border-color); border-radius: var(--ag-radius);
             color: var(--text-primary);
             background: radial-gradient(ellipse at 14% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 61%), var(--bg-surface-solid); }
-        :is(#sheetPicker, #columnPicker, #previousBatchDialog, #workspaceReview)::backdrop { background: rgb(0 0 0 / .36); }
-        :is(#sheetPicker, #columnPicker, #previousBatchDialog, #workspaceReview) form { display: grid; gap: 14px; }
+        :is(#sheetPicker, #columnPicker, #previousBatchDialog, #largeBatchDialog, #workspaceReview)::backdrop { background: rgb(0 0 0 / .36); }
+        :is(#sheetPicker, #columnPicker, #previousBatchDialog, #largeBatchDialog, #workspaceReview) form { display: grid; gap: 14px; }
         #columnPicker, #sheetPicker {
             --column-sheen: #ffffff9e;
         }
@@ -6863,13 +6869,14 @@ input:focus, select:focus, textarea:focus {
         #sheetPicker form { grid-template-columns:minmax(0,1fr); gap:12px; }
         #sheetPicker [hidden] { display:none !important; }
         #sheetChoices label { padding-block:11px; }
-        #sheetChoices input { grid-row:1; }
+        #sheetChoices label:not(:has(small)) input { grid-row:1; }
         #sheetPicker:has(#sheetChoices:not([hidden])) .studio-dialog-actions { align-items:center; }
         #sheetCount { flex:1 1 auto; color:var(--text-secondary); font-size:13px; }
+        #sheetCount.selection-error { flex-basis:100%; color:var(--text-primary); overflow-wrap:anywhere; }
         #sheetPicker .confirm:disabled { opacity:.52; cursor:default; box-shadow:none; }
         #sheetChoices { max-height:min(46dvh,350px,calc(100dvh - 175px)); }
-        #columnPicker form { display:flex; flex-direction:column; gap:12px; max-height:calc(100dvh - 66px); }
-        #columnPicker form > :not(.roster-choices) { flex-shrink:0; }
+        #columnPicker form, #sheetPicker form:has(#sheetChoices:not([hidden])) { display:flex; flex-direction:column; gap:12px; max-height:calc(100dvh - 66px); }
+        :is(#columnPicker, #sheetPicker) form > :not(.roster-choices) { flex-shrink:0; }
         #columnPickerTitle, #sheetPickerTitle { display:flex; align-items:center; gap:9px; margin-bottom:2px; }
         :is(#columnPickerTitle,#sheetPickerTitle) .studio-icon { width:20px; height:20px; stroke-width:1.8; color:var(--accent); }
         .roster-choices { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-height:56px;
@@ -6884,7 +6891,7 @@ input:focus, select:focus, textarea:focus {
             font-size:14px; color:var(--text-primary); line-height:1.45;
         }
         .roster-choices strong { font-weight:650; overflow-wrap:anywhere; }
-        .roster-choices small, #columnPicker .column-original small {
+        .roster-choices small {
             font-size:12px; font-weight:450; color:var(--text-secondary);
         }
         .roster-choices small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
@@ -6893,13 +6900,13 @@ input:focus, select:focus, textarea:focus {
             background-color:var(--accent-light);
             box-shadow:inset 0 1px var(--column-sheen), inset 0 0 14px color-mix(in srgb,var(--accent) 8%,transparent);
         }
-        .roster-choices input, #columnOriginal {
+        .roster-choices input {
             appearance:none; display:grid; align-items:center; margin:0; padding:0;
             border:1px solid var(--border-strong); background:var(--border-color);
-            box-shadow:inset 0 1px 3px var(--border-color); border-radius:999px; cursor:pointer;
+            box-shadow:inset 0 1px 3px var(--border-color); border-radius:5px; cursor:pointer;
+            grid-column:2; grid-row:1 / span 2; justify-items:center; width:18px; height:18px;
         }
-        .roster-choices input { border-radius:5px; grid-column:2; grid-row:1 / span 2; justify-items:center; width:18px; height:18px; }
-        .roster-choices input:checked, #columnOriginal:checked {
+        .roster-choices input:checked {
             background-color:var(--accent); border-color:var(--accent); box-shadow:0 2px 8px -3px var(--accent);
         }
         .roster-choices input::after {
@@ -6907,19 +6914,7 @@ input:focus, select:focus, textarea:focus {
             transform:translateY(-1px) rotate(-45deg) scale(0);
         }
         .roster-choices input:checked::after { transform:translateY(-1px) rotate(-45deg) scale(1); }
-        /* 与选项的文字起点、右侧选择控件的中心线对齐。 */
-        #columnPicker .column-original { display:flex; align-items:center; justify-content:space-between;
-            gap:8px; padding:2px 6px 2px 15px; color:var(--text-primary); line-height:1.45; }
-        #columnPicker .column-original > span { display:grid; justify-items:start; gap:3px; }
-        #columnOriginalTitle { font-size:14px; font-weight:650; }
-        #columnPicker .column-original small { color:var(--text-muted); }
-        #columnOriginal { width:36px; height:21px; flex:none; }
-        #columnOriginal::after { content:""; width:15px; height:15px; margin-left:2px; border-radius:50%;
-            background:var(--text-secondary); box-shadow:0 1px 3px #0003; }
-        #columnOriginal:checked::after { background:var(--bg-surface-solid); transform:translateX(15px); }
         .roster-choices label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:-2px; }
-        #columnOriginal:focus-visible { outline:2px solid var(--accent); }
-        #columnOriginal:focus-visible { outline-offset:3px; }
         #columnPicker .studio-dialog-actions { align-items:center; border-top:1px solid var(--border-color); padding-top:14px; }
         #columnCount { flex:1 1 100px; font-size:13px; color:var(--text-secondary); line-height:1.55; text-wrap:pretty; }
         #columnCount.over-limit { flex-basis:100%; color:var(--text-primary); text-wrap:balance; }
@@ -6944,10 +6939,10 @@ input:focus, select:focus, textarea:focus {
             @media (hover:hover) {
                 #columnBack:hover .studio-icon { transform:translateX(-2px); }
             }
-            .roster-choices label, .roster-choices input, #columnOriginal {
+            .roster-choices label, .roster-choices input {
                 transition:background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), transform 160ms var(--ag-ease);
             }
-            .roster-choices input::after, #columnOriginal::after { transition:transform 220ms var(--ag-ease); }
+            .roster-choices input::after { transition:transform 220ms var(--ag-ease); }
             .roster-choices label:active { transform:scale(.98); }
             .roster-choices label { animation:column-fade 160ms ease-out; }
         }
@@ -6955,15 +6950,13 @@ input:focus, select:focus, textarea:focus {
         @keyframes column-fade { from { opacity:0; } }
         @media (max-height:500px) {
             #columnPicker, #sheetPicker { padding:12px 16px; }
-            #columnPicker form { max-height:calc(100dvh - 50px); gap:6px; }
+            #columnPicker form, #sheetPicker form:has(#sheetChoices:not([hidden])) { max-height:calc(100dvh - 50px); gap:6px; }
             #columnPicker .studio-dialog-actions { padding-top:6px; }
-            #columnPicker .column-original { padding-block:0; }
-            #columnPicker .column-original > span { gap:0; }
             .roster-choices label { padding-block:6px; }
         }
         @media (forced-colors:active) {
-            #columnOriginal, .roster-choices input { appearance:auto; }
-            #columnOriginal::after, .roster-choices input::after { display:none; }
+            .roster-choices input { appearance:auto; }
+            .roster-choices input::after { display:none; }
         }
         .studio-dialog-title { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 700; line-height: 1.5; }
         #sheetPicker #sheetPickerDrop .custom-select-opt:not(.selected):is(:hover,:focus-visible) {
@@ -6977,7 +6970,7 @@ input:focus, select:focus, textarea:focus {
         }
         #workspaceReview { width:min(440px,calc(100% - 32px)); }
         #workspaceReviewDetail { max-height:50dvh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.6; }
-        #previousBatchDetail, #workspaceReviewRead { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+        #previousBatchDetail, #largeBatchDetail, #workspaceReviewRead { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
         .studio-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
         .studio-dialog-actions .studio-dialog-button {
             --dialog-face: color-mix(in srgb, var(--text-primary) 7%, var(--bg-surface-solid));
@@ -7736,7 +7729,7 @@ input:focus, select:focus, textarea:focus {
         deckSwitch.onclick = () => {
             if (sheets.length < 2) return;
             switchSheets = !switchSheets;
-            StatusManager.log(switchSheets ? "已切换至模板模式" : "已切换至姓名模式", "success");
+            StatusManager.log(switchSheets ? "已切换至模板模式" : "已切换至名单模式", "success");
             updatePreviewNav();
         };
         const lineFit = document.getElementById('lineFit');
@@ -7766,15 +7759,26 @@ input:focus, select:focus, textarea:focus {
             style.canvasSize = Math.max(1, Math.min(131072, Math.round(style.fontSize * slot.width / FONT_REF_W)));
             return style;
         }
+        // 文件大小仅用于读取保护，能否原尺寸导出另按像素数判断。
+        const templateFileMB = 64;
+        function templateFileIssue(file) {
+            if (!file.size) return '「' + file.name + '」为空文件';
+            if (file.size > templateFileMB * 1024 * 1024) return '「' + file.name + '」超过单张 ' + templateFileMB + ' MB 的上限';
+            return '';
+        }
+        function templateReadTimeout(file) {
+            return file.size > 16 * 1024 * 1024 ? 30000 : 15000;
+        }
         async function decodeSheet(file) {
-            if (!file.size || file.size > 32 * 1024 * 1024) throw Error(file.name + ' 需要在 0 至 32 MB 之间');
+            const issue = templateFileIssue(file);
+            if (issue) throw Error(issue);
             const url = URL.createObjectURL(file);
             const image = new Image();
             let timer;
             try {
                 image.src = url;
                 await Promise.race([image.decode(), new Promise((_,reject) => {
-                    timer = setTimeout(() => reject(new Error('读取图片超时')), 15000);
+                    timer = setTimeout(() => reject(new Error('读取图片超时')), templateReadTimeout(file));
                 })]);
                 if (!image.naturalWidth || !image.naturalHeight) throw Error('图片尺寸无效');
                 return image;
@@ -7791,6 +7795,9 @@ input:focus, select:focus, textarea:focus {
             cancelTemplateDecode?.();
             StatusManager.setState('正在检查模板', 'busy', '模板加载');
             try {
+                // 在解码前检查整组大小，避免最后一张超限才中断。
+                const invalid = files.findIndex(file => templateFileIssue(file));
+                if (invalid !== -1) throw Error('第 ' + (invalid+1) + ' 张模板' + templateFileIssue(files[invalid]) + '，原模板已保留');
                 const slots = [];
                 for (const file of files) {
                     const img = await decodeSheet(file);
@@ -8864,7 +8871,22 @@ input:focus, select:focus, textarea:focus {
         // ====================== 名单解析（粘贴 / 导入 / 生成 / 预览 统一走这里） ======================
         // 每行独立处理：先识别逗号、顿号、分号、竖线，再处理 Tab 或普通空白。
         // Tab 分隔的内容像名单时逐项取名，否则取第一个非空单元格。普通空白仅在分段都像姓名且无组织标记时拆分。
-        var NAME_LIMIT = 500;
+        // 名单完整保存在编辑框中。每条至少一个字符，记录间至少一个分隔符。
+        const rosterTextFileMB = 5;
+        const rosterCapacity = document.getElementById('nameText').maxLength;
+        const NAME_LIMIT = Math.ceil(rosterCapacity / 2);
+        const EXPORT_BATCH_SIZE = 5000, BATCH_NOTICE = 500, BATCH_CONFIRM = 2000;
+        const rosterLengthMessage = '名单最多 ' + rosterCapacity.toLocaleString('zh-CN') + ' 个字符';
+        const rosterLimitMessage = rosterLengthMessage + '，请减少导入内容';
+        function batchHint(count) {
+            return count > EXPORT_BATCH_SIZE ? '自动分 ' + Math.ceil(count / EXPORT_BATCH_SIZE) + ' 批生成' : '';
+        }
+        function warnLargeRoster(count) {
+            const total = count * (sheets.length || 1);
+            const hint = batchHint(count);
+            if (total > BATCH_NOTICE) StatusManager.log('预计生成 ' + total + ' 张奖状，' +
+                (hint ? hint + '。' : '') + '处理时间较长，请保持页面打开。', 'warning');
+        }
 
         // @testable:begin names
         // ————————————————————————————————————————————————————————————————
@@ -9040,7 +9062,12 @@ input:focus, select:focus, textarea:focus {
         }
 
         // CSV 中的逗号、分号和制表符按选定的分隔符处理，引号内的内容保留在同一个单元格。
+        const tableCellBudget = 10000 * 256;
+        function checkTableCapacity(rows, cells) {
+            if (rows > NAME_LIMIT + 1 || cells > tableCellBudget) throw Error('表格超过可处理范围，请只保留所需行列');
+        }
         function parseCsvRows(text, delimiter, rowLimit) {
+            let cellCount = 0;
             var rows = [], row = [], field = '', inQuotes = false;
             for (var i = 0; i < text.length; i++) {
                 var ch = text.charAt(i);
@@ -9061,7 +9088,7 @@ input:focus, select:focus, textarea:focus {
                     if (field !== '' || row.length) {
                         row.push(field); rows.push(row);
                         if (rows.length === rowLimit) return rows;
-                        if (rows.length > 10000) throw new Error('表格超过 10000 行，请拆分后再导入');
+                        checkTableCapacity(rows.length, cellCount += row.length);
                     }
                     row = []; field = '';
                     continue;
@@ -9070,7 +9097,7 @@ input:focus, select:focus, textarea:focus {
             }
             if (inQuotes && !rowLimit) throw new Error('CSV 最后一个引号未闭合，请检查原文件');
             if (field !== '' || row.length) { row.push(field); rows.push(row); }
-            if (rows.length > 10000) throw new Error('表格超过 10000 行，请拆分后再导入');
+            checkTableCapacity(rows.length, cellCount + row.length);
             return rows;
         }
 
@@ -9138,6 +9165,7 @@ input:focus, select:focus, textarea:focus {
         // 保留普通逗号名单。带表头的文本和 Excel 制表符数据走同一套选列逻辑。
         function parseRosterText(text) {
             let raw = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+            const originalText = raw;
             const lines = raw.trimStart().split('\n', 2);
             if (rosterTitle.test(lines[0].trim()) && isNameHeader(lines[1])) {
                 raw = raw.trimStart().slice(lines[0].length + 1);
@@ -9145,16 +9173,16 @@ input:focus, select:focus, textarea:focus {
             const sample = raw.trimStart().split('\n', 10);
             const first = sample[0] || '';
             if (raw.includes('\t') && !/^sep=/i.test(first)) {
-                const rows = parseCsvRows(raw, '\t');
+                const rows = parseCsvRows(originalText, '\t');
                 if (rows.some(row => row.length > 1)) return parseTableNames(rows);
             } else if (/^sep=[,;\t]\s*$/i.test(first) ||
                 sample.some(line => /[,;，；]/.test(line) && line.split(/[,;，；]/).some(cell => isNameHeader(cell.trim().replace(/^"|"$/g, ''))))) {
-                const rows = csvNameRows(raw.trimStart());
+                const rows = csvNameRows(originalText.trimStart());
                 const heading = findTableHeader(rows, 0);
                 if (heading && rows[heading.row].length > 1) return parseTableNames(rows);
                 if (/^sep=[,;\t]\s*$/i.test(first)) return parseTableNames(rows);
             }
-            // 单列也保留被跳过的标题。重选时沿用首次解析结果，避免把姓名中的分隔符重复拆分。
+            // 单列同时提供识别结果和保留标题的全部内容。
             const body = dropHeaderLine(raw);
             let result;
             if (isNameHeader(first) && !/^(?:.*姓名|名字|name|获奖人|获奖者|获奖人员)$/i.test(first.trim())) {
@@ -9163,10 +9191,13 @@ input:focus, select:focus, textarea:focus {
                 result.fromTable = true;
                 result.finish(NAME_LIMIT);
             } else result = parseNames(body);
-            if (isNameHeader(first) && result.names.length) {
+            if (isNameHeader(first) && !result.names.length) {
+                return parseTableNames(originalText.split('\n').map(line => [singleRosterCell(line)]));
+            }
+            if (isNameHeader(first)) {
                 result.fromTable = true;
-                result.table = singleRosterChoice(result, rosterCell(first), () =>
-                    parseTableNames(text.split(/\r\n?|\n/).map(line => [singleRosterCell(line)]), true));
+                return singleRosterChoice(result, rosterCell(first), () =>
+                    readAllContent([{rows:originalText.split('\n').map(line => [singleRosterCell(line)])}]));
             }
             return result;
         }
@@ -9180,17 +9211,50 @@ input:focus, select:focus, textarea:focus {
         function singleRosterChoice(result, title, raw = null) {
             const sample = result.names.slice(0,2).map(name => name.slice(0,80)).join('、');
             const data = {...result, total:result.inputCount};
-            return { choices:[{value:'0', title, sample}], original:false, raw, read:() => ({...data}) };
+            const choices = [{value:'0', title, sample}];
+            if (raw) choices.push(allContentChoice);
+            return {choices, read:values => values[0] === 'all' ? raw() : {...data}};
         }
 
         function rosterCell(value) {
             return String(value ?? '').replace(/[\u200B\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
         }
 
-        function parseTableNames(rows, original = false, batch = false, offset = 0) {
+        // Excel 的 !ref 可能覆盖整张空白格式区。只遍历实际单元格，压紧空行列后保留原列号。
+        function parseExcelRoster(sheet, batch, name) {
+            const byRow = new Map(), occupied = new Set();
+            let cellCount = 0;
+            for (const key in sheet) {
+                if (!Object.hasOwn(sheet, key) || !/^[A-Z]+[1-9]\d*$/.test(key)) continue;
+                const cell = sheet[key];
+                if (cell?.v == null || cell.t === 'z') continue;
+                // 保留显示格式、错误值和被空格式隐藏的数字，不计算公式。
+                const shown = cell.w ?? XLSX.utils.format_cell(cell);
+                const value = rosterCell(shown) || rosterCell(cell.v);
+                if (!value) continue;
+                const {r,c} = XLSX.utils.decode_cell(key);
+                if (!byRow.has(r)) byRow.set(r, []);
+                occupied.add(c);
+                checkTableCapacity(byRow.size, ++cellCount);
+                if (occupied.size > 256) {
+                    throw new Error('工作表「' + name + '」超过 256 个非空列，请只保留所需列');
+                }
+                byRow.get(r).push([c, value]);
+            }
+            const physical = [...occupied].sort((a,b) => a-b);
+            const local = new Map(physical.map((col,i) => [col,i]));
+            const rows = [...byRow.keys()].sort((a,b) => a-b).map(r => {
+                const row = [];
+                for (const [col, value] of byRow.get(r)) row[local.get(col)] = value;
+                return row;
+            });
+            return parseTableNames(rows, batch, physical);
+        }
+
+        function parseTableNames(rows, batch = false, physical = null) {
             const first = rows.findIndex(row => row.some(cell => rosterCell(cell)));
             if (first < 0) return new ParsedNames();
-            const heading = original ? null : findTableHeader(rows, first);
+            const heading = findTableHeader(rows, first);
             const labels = heading ? rows[heading.row].map(rosterCell) : [];
             const start = heading ? heading.row + 1 : first;
             const metadata = /^(?:序号|编号|学号|工号|性别|年龄|日期|出生日期|成绩|电话|手机号|邮箱|备注|id|no\.?|date|notes?)$/i;
@@ -9214,60 +9278,38 @@ input:focus, select:focus, textarea:focus {
             }
 
             const columns = [...samples.keys()].sort((a,b) => a-b);
-            const indexed = !original && numberCol === columns[0] && !labels[numberCol] && numbered && count > 1 && columns.length > 1 &&
+            const indexed = numberCol === columns[0] && !labels[numberCol] && numbered && count > 1 && columns.length > 1 &&
                 columns.slice(1).some(col => samples.get(col).some(value => !/^\d+$/.test(value)));
-            const eligible = original ? columns : columns.filter(col => !metadata.test(labels[col] || '') && !(indexed && col === numberCol));
-            const candidates = eligible;
-            if (batch) return {rows, offset, start, labels, candidates, totals, samples, filtered:!!heading || indexed};
-            function read(column) {
-                const cols = column === 'all' ? candidates : [].concat(column).map(Number);
-                const result = new ParsedNames();
-                result.fromTable = true;
-                result.table = table;
-                result.total = cols.reduce((sum,col) => sum + totals.get(col),0);
-                for (let i = start; i < rows.length; i++) {
-                    const row = rows[i];
-                    for (const col of cols) {
-                        const value = rosterCell(row[col]);
-                        if (!value) continue;
-                        if (result.names.length === NAME_LIMIT) {
-                            result.truncated = true;
-                            return result.finish(NAME_LIMIT);
-                        }
-                        result.names.push(value);
-                    }
-                }
-                return result.finish(NAME_LIMIT);
-            }
-            if (!candidates.length) {
-                if (!original && heading && (columns.length || labels.filter(Boolean).length > 1)) return parseTableNames(rows, true, false, offset);
-                return new ParsedNames();
-            }
-            const serialOnly = columns.length === 2 && numbered && candidates[0] === columns[1] &&
-                (indexed || /^(?:序号|编号|no\.?)$/i.test(labels[columns[0]]));
-            const automatic = !original && eligible.length === 1 && (columns.length === 1 || serialOnly);
-            const choices = candidates.map(col => ({
-                value: String(col),
-                title: '第 ' + (offset + col + 1) + ' 列' + (labels[col] ? ' · ' + labels[col].slice(0, 80) : ''),
-                sample: samples.get(col).join('、')
-            }));
-            if (candidates.length > 1) choices.push({
-                value:'all', title:original ? '全部原始列' : '全部数据列',
-                sample:original ? '逐行读取所有非空单元格' : `从左到右逐行读取，共 ${candidates.length} 列`
-            });
-            const table = { choices, read, original, raw: heading || indexed ? () => parseTableNames(rows, true, false, offset) : null };
-            if (!automatic) return table;
-            const result = read(candidates[0]);
-            if (!table.raw && !result.truncated) result.table = null;
-            return result;
+            const candidates = columns.filter(col => !metadata.test(labels[col] || '') && !(indexed && col === numberCol));
+            const part = {rows, physical, start, labels, candidates, totals, samples};
+            return batch ? part : mergedRoster([part]);
         }
-        // 各表分别去掉表头和辅助列，再按原列号合并，空列不导致后面的数据左移。
-        function mergedRoster(parts, original = false) {
+
+        const allContentChoice = {value:'all', title:'全部内容', sample:'读取所有非空单元格'};
+        // 从原表读取，不依赖识别出的列。超限时仅继续计数，禁止提交不完整的名单。
+        function readAllContent(parts) {
+            const result = new ParsedNames();
+            result.fromTable = true;
+            result.total = 0;
+            for (const {rows} of parts) {
+                for (const row of rows) row.forEach(cell => {
+                    const value = rosterCell(cell);
+                    if (!value) return;
+                    if (++result.total <= NAME_LIMIT) result.names.push(value);
+                });
+            }
+            result.truncated = result.total > NAME_LIMIT;
+            return result.finish(NAME_LIMIT);
+        }
+
+        // 各表分别识别表头和辅助列，再按实际列号合并。保留只有表头的表供“全部内容”读取。
+        function mergedRoster(sources) {
+            const parts = sources.filter(part => part.rows);
+            if (!parts.length) return new ParsedNames();
             const columns = new Map();
             for (const part of parts) {
-                if (!part.candidates) continue;
                 for (const col of part.candidates) {
-                    const physical = part.offset + col;
+                    const physical = part.physical?.[col] ?? col;
                     if (!columns.has(physical)) columns.set(physical, {labels:new Set(), samples:[], total:0});
                     const entry = columns.get(physical);
                     if (part.labels[col]) entry.labels.add(part.labels[col]);
@@ -9275,29 +9317,22 @@ input:focus, select:focus, textarea:focus {
                     entry.total += part.totals.get(col);
                 }
             }
-            if (!columns.size) {
-                // 与单表一致：只剩表头或被过滤的辅助列时，仍能明确选择原始数据。
-                if (!original && parts.some(part => part.filtered && (part.start < part.rows.length || part.labels.filter(Boolean).length > 1))) {
-                    return mergedRoster(parts.filter(part => part.rows).map(part => parseTableNames(part.rows,true,true,part.offset)), true);
-                }
-                return new ParsedNames();
-            }
             const choices = [...columns].sort(([a],[b])=>a-b).map(([col,entry]) => {
                 const label = entry.labels.size > 1 ? '表头不一致' : [...entry.labels][0]?.slice(0,80);
                 return {value:String(col), title:'第 ' + (col+1) + ' 列' + (label ? ' · ' + label : ''),
                     sample:entry.samples.join('、')};
             });
-            if (columns.size > 1) choices.push({value:'all', title:original ? '全部原始列' : '全部数据列',
-                sample:'按工作表顺序，从左到右逐行读取'});
+            choices.push(allContentChoice);
             function read(value) {
+                if (value[0] === 'all') return readAllContent(parts);
                 const result = new ParsedNames();
                 result.fromTable = true;
-                const wanted = new Set(value === 'all' ? columns.keys() : [].concat(value).map(Number));
+                const wanted = new Set(value.map(Number));
                 result.total = [...wanted].reduce((n,col) => n + columns.get(col).total, 0);
                 result.truncated = result.total > NAME_LIMIT;
                 for (const part of parts) {
                     if (!part.candidates?.length) continue;
-                    const cols = part.candidates.filter(col => wanted.has(part.offset + col));
+                    const cols = part.candidates.filter(col => wanted.has(part.physical?.[col] ?? col));
                     if (!cols.length) continue;
                     for (let i=part.start; i<part.rows.length; i++) {
                         for (const col of cols) {
@@ -9309,9 +9344,7 @@ input:focus, select:focus, textarea:focus {
                 }
                 return result.finish(NAME_LIMIT);
             }
-            const raw = !original && parts.some(part=>part.filtered)
-                ? () => mergedRoster(parts.filter(part=>part.rows).map(part=>parseTableNames(part.rows,true,true,part.offset)),true) : null;
-            return {choices, read, original, raw};
+            return {choices, read};
         }
         // @testable:end names
 
@@ -9491,7 +9524,7 @@ input:focus, select:focus, textarea:focus {
             scheduleDraftSave();
             const editButton = document.getElementById('previewCardEdit');
             (editButton.hidden ? dom.inputX : editButton).focus({ preventScroll: true });
-            StatusManager.log('第 ' + (previewIndex + 1) + ' 张「' + currentPreviewName() + '」已恢复统一姓名设置', 'success');
+            StatusManager.log('第 ' + (previewIndex + 1) + ' 张「' + currentPreviewName() + '」已恢复统一设置', 'success');
         }
         function clearCardPositions() {
             if (cardOverrides.size || sheets.some(slot => slot.overrides.size))
@@ -9509,7 +9542,7 @@ input:focus, select:focus, textarea:focus {
             const multi = sheets.length > 1;
             deckSwitch.inert = deckSwitch.hidden = !multi;
             deckSwitch.setAttribute('aria-pressed', String(switchSheets));
-            const modeLabel = switchSheets ? '切换至姓名模式' : '切换至模板模式';
+            const modeLabel = switchSheets ? '切换至名单模式' : '切换至模板模式';
             deckSwitch.setAttribute('aria-label',modeLabel);
             deckSwitch.dataset.tip = modeLabel +
                 (multi ? ' · 模板 ' + (sheetIndex+1) + '/' + sheets.length : '');
@@ -9518,14 +9551,14 @@ input:focus, select:focus, textarea:focus {
             const current = switchSheets ? sheetIndex : previewIndex;
             nav.inert = nav.hidden = !template || (!multi && size <= 1);
             if (nav.hidden) return;
-            const kind = switchSheets ? '模板' : '姓名';
+            const kind = switchSheets ? '模板' : '名单记录';
             nav.setAttribute('aria-label','切换' + kind);
             idx.textContent = (size ? current + 1 : 0) + ' / ' + size;
             // 两种模式共用较长页码的宽度，切换时保持翻页键原位。
             nav.style.setProperty('--preview-count-digits', String(Math.max(sheets.length, list.length)).length * 2);
             nav.querySelectorAll('.pnav-btn').forEach((button,i) => {
                 button.disabled = i ? current >= size-1 : current <= 0;
-                button.dataset.tip = (i ? '下' : '上') + (switchSheets ? '一张模板' : '一个姓名');
+                button.dataset.tip = (i ? '下' : '上') + (switchSheets ? '一张模板' : '一条记录');
                 button.setAttribute('aria-label',button.dataset.tip);
             });
         }
@@ -9621,6 +9654,7 @@ input:focus, select:focus, textarea:focus {
 
         var namesImportId = 0;
         // Office 文件是 ZIP，先检查目录声明的解包体积，再交给文档解析器。
+        const officeExpandedMB = 64;
         function validateOfficeArchive(buffer) {
             const data = new DataView(buffer);
             const minimum = Math.max(0, data.byteLength - 65557);
@@ -9643,7 +9677,7 @@ input:focus, select:focus, textarea:focus {
                     throw new Error('Office 文档目录损坏');
                 }
                 expanded += data.getUint32(cursor + 24, true);
-                if (expanded > 32 * 1024 * 1024) throw new Error('文档解包后超过 32 MB，请拆分后重试');
+                if (expanded > officeExpandedMB * 1024 * 1024) throw new Error('文档解包后超过 ' + officeExpandedMB + ' MB，请拆分后重试');
                 cursor += 46 + data.getUint16(cursor + 28, true) +
                     data.getUint16(cursor + 30, true) + data.getUint16(cursor + 32, true);
             }
@@ -9656,7 +9690,9 @@ input:focus, select:focus, textarea:focus {
         let pendingRosterPicker = null;
         const sheetChoices = document.getElementById('sheetChoices');
         const sheetCount = document.getElementById('sheetCount');
-        async function chooseWorksheet(names, title, previous, worksheets = false) {
+        const allSheets = Symbol('allSheets');
+        async function chooseWorksheet(names, title, previous, hiddenSheets, prepareSource) {
+            const worksheets = !!hiddenSheets;
             if (names.length < 2) return names[0];
             const revision = namesImportId;
             if (pendingRosterPicker) await pendingRosterPicker;
@@ -9667,18 +9703,44 @@ input:focus, select:focus, textarea:focus {
             document.getElementById('sheetPickerWrap').hidden = worksheets;
             sheetChoices.hidden = sheetCount.hidden = !worksheets;
             confirmSource.disabled = false;
-            confirmSource.textContent = '导入';
+            confirmSource.textContent = worksheets ? '继续' : '导入';
+            const form = sheetPicker.querySelector('form');
             let selected;
+            function selectedValue() {
+                if (!worksheets) return drop.querySelector('.selected')?.dataset.val;
+                return selected !== allSheets && selected.length === 1 ? selected[0] : selected;
+            }
+            // 关闭前读取一次。空表或超限时保留对话框，允许直接改选。
             if (worksheets) {
+                form.onsubmit = event => {
+                    if (event.submitter !== confirmSource) return;
+                    let issue;
+                    try {
+                        const info = prepareSource(selectedValue());
+                        if (!info.choices && !info.names.length) issue = '所选工作表为空，请重新选择';
+                    } catch (error) {
+                        issue = /^(工作表「|表格超过)/.test(error.message) ? error.message : '读取失败，请改选工作表';
+                    }
+                    if (!issue) return;
+                    event.preventDefault();
+                    confirmSource.disabled = true;
+                    sheetCount.classList.add('selection-error');
+                    sheetCount.textContent = issue;
+                    (sheetChoices.querySelector('input:checked') || sheetChoices.querySelector('input'))?.focus();
+                };
                 const saved = new Set([].concat(previous ?? []));
-                const choices = names.map((name,i) => ({value:String(i), checked:saved.has(name),
-                    title:name === '全部工作表' ? '全部工作表（单表）' : name}));
-                choices.push({value:'all', title:'全部工作表'});
+                const choices = names.map((name,i) => ({
+                    value:String(i), checked:saved.has(name),
+                    title:(name === '全部工作表' ? '全部工作表（单表）' : name) + (hiddenSheets.has(name) ? '（隐藏）' : '')
+                }));
+                choices.push({value:'all', title:'全部工作表', checked:previous === allSheets,
+                    sample:hiddenSheets.size ? '包含 ' + hiddenSheets.size + ' 张隐藏工作表' : null});
                 renderRosterChoices(sheetChoices, choices, values => {
-                    selected = values.map(i => names[i]);
-                    confirmSource.disabled = !selected.length;
-                    confirmSource.textContent = selected.length > 1 ? '下一步' : '继续';
-                    sheetCount.textContent = selected.length ? '已选 ' + selected.length + ' 张' : '可多选';
+                    selected = values[0] === 'all' ? allSheets : values.map(i => names[i]);
+                    const count = selected === allSheets ? names.length : selected.length;
+                    sheetCount.classList.remove('selection-error');
+                    confirmSource.disabled = !count;
+                    sheetCount.textContent = count ? '已选 ' + count + ' 张' : '可多选';
                 });
             } else {
                 drop.replaceChildren(...names.map(name => {
@@ -9697,8 +9759,9 @@ input:focus, select:focus, textarea:focus {
                 sheetPicker.addEventListener('close', function () {
                     pendingRosterPicker = null;
                     Dropdown.close('sheetPickerWrap');
-                    const value = worksheets ? (selected.length === 1 ? selected[0] : selected)
-                        : drop.querySelector('.selected')?.dataset.val;
+                    const value = selectedValue();
+                    form.onsubmit = null;
+                    sheetCount.classList.remove('selection-error');
                     sheetChoices.onchange = null;
                     sheetChoices.replaceChildren();
                     resolve(sheetPicker.returnValue === 'import' && !confirmSource.disabled ? value : null);
@@ -9738,12 +9801,14 @@ input:focus, select:focus, textarea:focus {
             return sources.map(source => {
                 if (!source.table) return source;
                 const spans = [];
+                let cellCount = 0;
                 const rows = source.table.children.map((row, index) => {
                     const values = [];
                     for (const cell of row.children) {
                         while (spans[values.length] > index) values.push('');
                         const width = cell.colSpan || 1;
-                        if (values.length + width > 256 || index >= 10000) throw Error('表格超过 10000 行或 256 列');
+                        if (values.length + width > 256) throw Error('表格超过 256 列，请只保留名单相关列');
+                        checkTableCapacity(index + 1, cellCount += width);
                         for (let i = 0; i < width; i++) {
                             spans[values.length] = index + (cell.rowSpan || 1);
                             values.push(i ? '' : text(cell));
@@ -9757,17 +9822,11 @@ input:focus, select:focus, textarea:focus {
 
         const columnPicker = document.getElementById('columnPicker');
         const columnChoices = document.getElementById('columnChoices');
-        const columnOriginal = document.getElementById('columnOriginal');
         const confirmColumn = columnPicker.querySelector('.confirm');
         const columnCount = document.getElementById('columnCount');
         const columnBack = document.getElementById('columnBack');
         const backToSource = Symbol('backToSource');
         columnBack.addEventListener('click', () => columnPicker.close('back'));
-        columnOriginal.addEventListener('keydown', event => {
-            if (event.key !== 'Enter' || event.isComposing) return;
-            event.preventDefault();
-            if (!event.repeat) columnOriginal.click();
-        });
         sheetChoices.addEventListener('keydown', event => {
             if (event.key !== 'Enter' || event.isComposing) return;
             event.preventDefault();
@@ -9779,7 +9838,7 @@ input:focus, select:focus, textarea:focus {
             if (!event.repeat && !confirmColumn.disabled) confirmColumn.click();
         });
 
-        // 全选只同步勾选状态，提交时始终按原始顺序读取具体项。
+        // “全部”是独立选项。手动勾完所有列仍只读取识别结果。
         function renderRosterChoices(container, choices, onChange) {
             const items = [];
             let all;
@@ -9802,12 +9861,12 @@ input:focus, select:focus, textarea:focus {
                 return label;
             }));
             function sync(event) {
-                if (all && event?.target === all) {
-                    for (const box of items) box.checked = all.checked;
+                if (all && event?.target.checked) {
+                    if (event.target === all) {
+                        for (const box of items) box.checked = false;
+                    } else all.checked = false;
                 }
-                const values = items.filter(box => box.checked).map(box => box.value);
-                if (all) all.checked = values.length === items.length;
-                onChange(values);
+                onChange(all?.checked ? ['all'] : items.filter(box => box.checked).map(box => box.value));
             }
             container.scrollTop = 0;
             container.onchange = sync;
@@ -9816,7 +9875,7 @@ input:focus, select:focus, textarea:focus {
 
         function sameRosterAsPreview(names) {
             const current = previewNames();
-            return current.length === names.length && current.every((name,i) => name === names[i]);
+            return !parsedPreviewNames().truncated && current.length === names.length && current.every((name,i) => name === names[i]);
         }
 
         // 文件替换整批名单，粘贴只影响出现次数改变的对象。与 parsedPreviewNames 的清理规则保持一致。
@@ -9839,10 +9898,10 @@ input:focus, select:focus, textarea:focus {
         function rosterSelection(info, paste = null) {
             if (info.choices) return info;
             if (!info.names.length) return null;
-            // 自动识别也必须在截断前允许取消。已有名单只计入未被选中替换的部分。
+            // 普通名单超限或影响单独调整时，先提示并保留取消机会。
             if (info.truncated || (paste && paste.retained + info.names.length > NAME_LIMIT) ||
                 rosterEditWarning(info,paste)) {
-                return info.table || singleRosterChoice(info, '名单');
+                return singleRosterChoice(info, '名单');
             }
             return null;
         }
@@ -9851,54 +9910,52 @@ input:focus, select:focus, textarea:focus {
             const revision = namesImportId;
             if (pendingRosterPicker) await pendingRosterPicker;
             if (revision !== namesImportId) return null;
-            let active = table, raw, selected;
-            const selections = new Map();
+            let selected;
             columnBack.hidden = !allowBack;
             const retained = paste?.retained || 0;
             function selectColumn(value) {
-                selections.set(active, new Set(value));
                 if (!value.length) {
                     selected = null;
                     confirmColumn.disabled = true;
                     columnCount.classList.remove('over-limit');
-                    columnCount.textContent = active.choices.length > 1 ? '可多选' : '请选择导入列';
+                    columnCount.textContent = table.choices.length > 2 ? '可多选' : '请选择导入列';
                     return;
                 }
-                selected = active.read(value);
+                selected = table.read(value);
                 const { total, dupes, truncated } = selected;
-                const combined = retained + selected.names.length;
-                const warning = selected.names.length ? rosterEditWarning(selected, paste) : '';
-                columnCount.classList.toggle('over-limit', truncated || combined > NAME_LIMIT || !!warning);
-                const prefix = truncated ? '共' : '已选';
-                columnCount.textContent = `${prefix} ${total} 条` + (truncated ? `，仅取前 ${NAME_LIMIT} 条` : '') +
-                    (dupes ? `，含 ${dupes} 条重复记录` : '') +
-                    (combined > NAME_LIMIT ? `。粘贴后共 ${combined} 条，仅生成前 ${NAME_LIMIT} 条` : '') +
-                    (warning ? '。' + warning : '');
-                confirmColumn.disabled = false;
+                const combined = retained + total;
+                const overLimit = truncated || combined > NAME_LIMIT;
+                if (!overLimit) {
+                    // 即使不加转义符也放不下时，不再对每个单元格重复解析。
+                    const minLength = selected.names.reduce((n, item) => n + item.length + 1, -1)
+                        + (paste ? paste.before.length + paste.after.length : 0);
+                    if (minLength > rosterCapacity ||
+                        (paste ? rosterInsertion(selected, paste).text : serializeNames(selected.names)).length > rosterCapacity) {
+                        columnCount.classList.add('over-limit');
+                        columnCount.textContent = rosterLengthMessage + '，请减少选列或分批导入';
+                        confirmColumn.disabled = true;
+                        return;
+                    }
+                }
+                const warning = !overLimit && selected.names.length ? rosterEditWarning(selected, paste) : '';
+                const hint = batchHint(combined);
+                columnCount.classList.toggle('over-limit', overLimit || !!warning || !!hint);
+                columnCount.textContent = overLimit
+                    ? (paste ? '粘贴后共 ' : '已选 ') + combined + ' 条。' + rosterLimitMessage
+                    : `已选 ${total} 条` + (dupes ? `，含 ${dupes} 条重复记录` : '') +
+                        (hint ? '，' + hint : '') + (warning ? '。' + warning : '');
+                confirmColumn.disabled = overLimit;
             }
-            columnOriginal.checked = table.original;
-            columnOriginal.disabled = !table.raw;
-            columnOriginal.parentElement.style.display = table.raw ? '' : 'none';
-            document.querySelector('#columnPickerTitle span').textContent = table.original ? '选择原始列（含表头）' : '选择导入列';
-            function renderMode() {
-                selected = null;
-                if (columnOriginal.checked && table.raw && !raw) raw = table.raw();
-                active = columnOriginal.checked && raw ? raw : table;
-                const saved = selections.get(active);
-                renderRosterChoices(columnChoices, active.choices.map(item => ({...item, checked: saved?.has(item.value)})), selectColumn);
-            }
-            columnOriginal.onchange = renderMode;
-            renderMode();
+            renderRosterChoices(columnChoices, table.choices, selectColumn);
             confirmColumn.textContent = paste ? '粘贴' : '导入';
             columnPicker.returnValue = '';
             pendingRosterPicker = new Promise(resolve => {
                 columnPicker.addEventListener('close', () => {
                     pendingRosterPicker = null;
                     columnChoices.onchange = null;
-                    columnOriginal.onchange = null;
                     columnChoices.replaceChildren();
                     if (allowBack && columnPicker.returnValue === 'back') resolve(backToSource);
-                    else resolve(columnPicker.returnValue === 'import' && selected ? selected : null);
+                    else resolve(columnPicker.returnValue === 'import' && !confirmColumn.disabled && selected ? selected : null);
                 }, { once:true });
                 columnPicker.showModal();
                 columnChoices.scrollTop = 0;
@@ -9913,9 +9970,13 @@ input:focus, select:focus, textarea:focus {
                 StatusManager.setState('未识别到获奖对象', 'error', '导入', '「' + fileName + '」中未识别到获奖对象，原名单已保留。请检查名单内容或所选列。');
                 return;
             }
+            if (info.truncated) {
+                StatusManager.setState('名单超出上限', 'warning', '导入', rosterLimitMessage + '，原名单已保留');
+                return;
+            }
             const serialized = serializeNames(info.names);
             if (serialized.length > dom.nameText.maxLength) {
-                StatusManager.setState('名单内容过长', 'warning', '导入', '请缩短或拆分名单，原名单已保留');
+                StatusManager.setState('名单内容过长', 'warning', '导入', rosterLengthMessage + '，原名单已保留');
                 return;
             }
             if (isDragging) endDrag();
@@ -9935,7 +9996,7 @@ input:focus, select:focus, textarea:focus {
             StatusManager.setState('名单导入完成', 'success', '导入', '从「' + fileName + '」' +
                 (sheetName ? '的工作表「' + sheetName + '」' : '') + '导入了 ' + count + ' 条记录');
             if (info.dupes) StatusManager.log('已导入 ' + info.dupes + ' 条重复记录，将分别生成奖状。', 'warning');
-            if (info.truncated) StatusManager.log('名单超过 '+NAME_LIMIT+' 个，只保留前 '+NAME_LIMIT+' 个', 'warning');
+            warnLargeRoster(count);
         }
 
         function cancelNamesImportForEdit() {
@@ -9952,23 +10013,23 @@ input:focus, select:focus, textarea:focus {
             if (sheetPicker.open) sheetPicker.close('cancel');
             if (columnPicker.open) columnPicker.close('cancel');
             e.target.value = '';
-            // 导入上限 5MB，防止误选大文件把整个内容读进内存
-            var IMPORT_LIMIT = 5 * 1024 * 1024;
-            if (file.size > IMPORT_LIMIT) {
-                StatusManager.setState('名单导入失败', 'error', '导入', '「' + file.name + '」超过 5 MB。请拆分名单后再导入。');
+            const ext = file.name.split('.').pop().toLowerCase();
+            const office = ext === 'docx' || ext === 'xlsx';
+            const limitMB = office ? 16 : rosterTextFileMB;
+            if (file.size > limitMB * 1024 * 1024) {
+                StatusManager.setState('名单导入失败', 'error', '导入', '「' + file.name + '」超过 ' + limitMB + ' MB。请拆分名单后再导入。');
                 return;
             }
             StatusManager.setState('正在导入名单', 'busy', '导入');
             try {
-                const ext = file.name.split('.').pop().toLowerCase();
                 if(ext!=='txt' && ext!=='csv' && ext!=='docx' && ext!=='xlsx'){
                     StatusManager.setState('名单格式不支持', 'error', '导入', '无法导入「' + file.name + '」。请选择 TXT、CSV、DOCX 或 XLSX 文件。');
                     return;
                 }
                 var rawText = '', info;
-                let sheetName, sourceNames, sourceTitle, readSource;
+                let sheetName, sourceNames, sourceTitle, readSource, hiddenSheets;
                 let officeBytes;
-                if (ext === 'docx' || ext === 'xlsx') {
+                if (office) {
                     officeBytes = await file.arrayBuffer();
                     if (importId !== namesImportId) return;
                     validateOfficeArchive(officeBytes);
@@ -10017,40 +10078,31 @@ input:focus, select:focus, textarea:focus {
                     // sheetRows 按绝对行号截断，缺少 dimension 的文件甚至不会标记截断。
                     // 已校验解包大小，按各表实际范围检查行列上限后再生成数组。
                     const wb = XLSX.read(officeBytes, { cellHTML: false, cellFormula: false });
-                    const visibleSheets = wb.SheetNames.filter((name, index) => !wb.Workbook?.Sheets?.[index]?.Hidden);
-                    if (!visibleSheets.length) throw new Error('没有可见工作表');
-                    sourceNames = visibleSheets;
+                    sourceNames = wb.SheetNames;
+                    if (!sourceNames.length) throw new Error('没有工作表');
+                    hiddenSheets = new Set(sourceNames.filter((_, i) => wb.Workbook?.Sheets?.[i]?.Hidden));
                     sourceTitle = '选择工作表';
-                    readSource = (name, batch = false) => {
-                        const sheet = wb.Sheets[name];
-                        const range = sheet?.['!fullref'] || sheet?.['!ref'];
-                        let firstColumn = 0;
-                        if (range) {
-                            const bounds = XLSX.utils.decode_range(range);
-                            firstColumn = bounds.s.c;
-                            if (bounds.e.c - bounds.s.c >= 256 || bounds.e.r - bounds.s.r >= 10000) {
-                                throw new Error('工作表超过 10000 行或 256 列，请只保留名单所在区域');
-                            }
-                        }
-                        const rows = range ? XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, blankrows: false }) : [];
-                        // 保留相对索引读取数据，显示和跨表合并使用实际列号。
-                        return parseTableNames(rows, false, batch, firstColumn);
-                    };
+                    readSource = (name, batch = false) => parseExcelRoster(wb.Sheets[name], batch, name);
                 }
                 if (importId !== namesImportId) return;
                 let selectedSource;
+                function prepareSource(source) {
+                    if (source === allSheets || Array.isArray(source)) {
+                        sheetName = null;
+                        const names = source === allSheets ? sourceNames : source;
+                        info = mergedRoster(names.map(name => readSource(name, true)));
+                    } else {
+                        if (ext === 'xlsx') sheetName = source;
+                        info = readSource(source);
+                    }
+                    return info;
+                }
                 do {
                     if (sourceNames) {
-                        selectedSource = await chooseWorksheet(sourceNames, sourceTitle, selectedSource, ext === 'xlsx');
+                        selectedSource = await chooseWorksheet(sourceNames, sourceTitle, selectedSource, hiddenSheets, prepareSource);
                         if (importId !== namesImportId) return;
                         if (selectedSource == null) { info = null; break; }
-                        if (Array.isArray(selectedSource)) {
-                            sheetName = null;
-                            info = mergedRoster(selectedSource.map(name => readSource(name, true)));
-                        } else {
-                            if (ext === 'xlsx') sheetName = selectedSource;
-                            info = readSource(selectedSource);
-                        }
+                        if (!hiddenSheets || sourceNames.length < 2) prepareSource(selectedSource);
                     } else if (!info) info = parseRosterText(rawText);
                     const selection = rosterSelection(info);
                     if (selection) {
@@ -10065,7 +10117,7 @@ input:focus, select:focus, textarea:focus {
                 applyRosterFile(info, file.name, sheetName);
             } catch (err) {
                 if (importId !== namesImportId) return;
-                const detail = err instanceof Error && /^(?:名单文本|表格超过|CSV 最后|文件不是有效|Office 文档|文档解包|工作表超过|没有可见工作表)/.test(err.message)
+                const detail = err instanceof Error && /^(?:名单文本|表格超过|CSV 最后|文件不是有效|Office 文档|文档解包|工作表「|没有工作表)/.test(err.message)
                     ? err.message : '无法读取「' + file.name + '」。请重试或另存为 TXT、CSV。';
                 StatusManager.setState('名单读取失败', 'error', '导入', detail);
             }
@@ -10093,10 +10145,10 @@ input:focus, select:focus, textarea:focus {
         function loadTemplateImage(file, recovery, slots = [], next = 0) {
             var loadId = ++templateLoadId;
             cancelTemplateDecode?.();
-            if (!file.size || file.size > 32 * 1024 * 1024) {
+            const issue = templateFileIssue(file);
+            if (issue) {
                 recovery?.failed();
-                StatusManager.setState('模板无法打开', 'error', '模板加载',
-                    '请选择大于 0 字节且不超过 32 MB 的图片，原模板已保留');
+                StatusManager.setState('模板无法打开', 'error', '模板加载', issue + '，原模板已保留');
                 return;
             }
             StatusManager.setState('正在读取模板', 'busy', '模板加载');
@@ -10109,7 +10161,7 @@ input:focus, select:focus, textarea:focus {
                 StatusManager.setState('模板无法打开', 'error', '模板加载', '浏览器无法读取所选图片，原模板已保留');
                 return;
             }
-            const timer = setTimeout(() => fail('读取图片超时，原模板已保留'), 15000);
+            const timer = setTimeout(() => fail('读取图片超时，原模板已保留'), templateReadTimeout(file));
             function cleanup() {
                 clearTimeout(timer);
                 img.onload = img.onerror = null;
@@ -10204,8 +10256,9 @@ input:focus, select:focus, textarea:focus {
                 const templateDetail = (sheets.length ? (sheetIndex+1) + '/' + sheets.length + ' ' : '') + '「' + file.name + '」，原图尺寸 ' + img.width + ' × ' + img.height + ' px';
                 StatusManager.setState(recovery ? '已恢复上次编辑' : replaced ? '模板已替换' : '模板已加载',
                     'success', '模板加载', recovery ? '已恢复上次编辑 · 模板' + templateDetail : '当前模板为' + templateDetail + '。');
-                if (templateExceedsExportLimit(img)) {
-                    StatusManager.log('模板可预览，但原图尺寸超过当前设备的生成上限。请缩小图片后再生成', 'warning');
+                const blocked = exportSizeIssue(sheets, img, file);
+                if (blocked) {
+                    StatusManager.log('模板可预览。' + blocked, 'warning');
                 } else if (img.width * img.height > 16000000) {
                     StatusManager.log('模板较大，生成可能需要较长时间', 'warning');
                 }
@@ -10437,12 +10490,10 @@ window.addEventListener("blur", endDrag);
                 ext: ({ png: 'png', webp: 'webp' })[type] || 'jpg',
                 template: template,
                 templateVersion,
-                cards: previewNames().map((_, index) => {
-                    const override = cardOverrides.get(cardKeys[index]);
-                    const style = textStyleFor(override);
-                    return { x: override?.x ?? textX, y: override?.y ?? textY,
-                        font: canvasFont(style), color: style.color, glyphOffset: glyphOffsetFor(style) };
-                })
+                single: sheets.length ? null : {
+                    width:template.width, shared:{...textStyleFor(), x:textX, y:textY},
+                    overrides:new Map(cardOverrides)
+                }
             };
         }
 
@@ -10460,11 +10511,11 @@ window.addEventListener("blur", endDrag);
         }
         function batchSignature(names, opt) {
             const quality = opt.type === 'png' ? null : opt.quality;
-            if (!sheets.length) return JSON.stringify([names, opt.type, quality, opt.cards]);
+            const slots = sheets.length ? sheets : [opt.single];
             // 只比较成品实际使用的字段。单独调整标记、撤销后的 Map 顺序不影响输出。
             saveSheet();
             const fields = ['x','y','family','fontSize','color','bold','italic'];
-            return JSON.stringify([sheetSetId,names,opt.type,quality,sheets.map(slot => {
+            return JSON.stringify([sheetSetId,names,opt.type,quality,slots.map(slot => {
                 const base = fields.map(field => slot.shared[field]);
                 if (!slot.overrides.size) return [base];
                 const changes = [];
@@ -10490,6 +10541,15 @@ window.addEventListener("blur", endDrag);
         function templateExceedsExportLimit(image) {
             const canvasMemoryLimit = (matchMedia('(pointer: coarse)').matches ? 160 : 384) * 1024 * 1024;
             return image.width * image.height * 8 > canvasMemoryLimit;
+        }
+
+        function exportSizeIssue(slots, image, file) {
+            const index = slots.length ? slots.findIndex(templateExceedsExportLimit) : (templateExceedsExportLimit(image) ? 0 : -1);
+            if (index < 0) return '';
+            const target = slots[index] || image;
+            const name = slots[index]?.file.name || file.name;
+            return '第 ' + (index + 1) + ' 张模板「' + name + '」（' + target.width + ' × ' + target.height +
+                '）超出当前设备的导出像素上限，请缩小图片尺寸后重试。';
         }
 
         async function accessExportParts(mode, operation) {
@@ -10594,17 +10654,25 @@ window.addEventListener("blur", endDrag);
                 .join('').replace(/[.\s]+$/, '').trim() || '未命名';
             if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\s*\.|$)/i.test(base)) base = '_' + base;
             var name = base;
-            var seq = 0;
             const fileKey = value => value.normalize('NFC').toLowerCase().normalize('NFC');
-            while (Object.hasOwn(used, fileKey(name))) { seq++; name = base + '_' + seq; }
-            used[fileKey(name)] = 1;
+            // 同名记录从上次的后缀继续，避免大量重复名称反复扫描。
+            const key = fileKey(base);
+            let seq = used[key] || 0;
+            if (seq) {
+                do { name = base + '_' + seq++; } while (Object.hasOwn(used, fileKey(name)));
+                used[fileKey(name)] = 1;
+            }
+            used[key] = seq || 1;
             return name;
         }
 
         // 读名单并校验；不合法返回 null（提示已在内部给出）
         function readGenerationNames() {
             var parsed = parseNames(dom.nameText.value);
-            if (parsed.truncated) StatusManager.log('名单超过 '+NAME_LIMIT+' 个，只保留前 '+NAME_LIMIT+' 个', 'warning');
+            if (parsed.truncated) {
+                StatusManager.setState('名单超出上限', 'warning', '生成', rosterLimitMessage);
+                return null;
+            }
             if (parsed.dupes) StatusManager.log('原名单有 ' + parsed.dupes + ' 条重复记录，将分别生成奖状。', 'warning');
             if (parsed.names.length === 0) {
                 StatusManager.setState('名单为空', 'warning', '生成', '请先输入、粘贴或导入名单。');
@@ -10621,7 +10689,26 @@ window.addEventListener("blur", endDrag);
             dom.genBtn.setAttribute('aria-busy', String(on));
         }
 
+        const largeBatchDialog = document.getElementById('largeBatchDialog');
+        function confirmLargeBatch(count, templates, signal) {
+            document.getElementById('largeBatchDetail').textContent =
+                count + ' 条记录 × ' + templates + ' 张模板，共生成 ' + count * templates +
+                ' 张奖状。' + (count > EXPORT_BATCH_SIZE ? batchHint(count) + '，每批最多 ' + EXPORT_BATCH_SIZE + ' 条记录。' : '') +
+                '生成可能耗时较长，请保持页面打开并预留足够的存储空间。';
+            largeBatchDialog.returnValue = '';
+            largeBatchDialog.showModal();
+            return new Promise(resolve => {
+                const cancel = () => largeBatchDialog.close('cancel');
+                signal?.addEventListener('abort', cancel, {once:true});
+                largeBatchDialog.addEventListener('close', () => {
+                    signal?.removeEventListener('abort', cancel);
+                    resolve(largeBatchDialog.returnValue === 'generate');
+                }, {once:true});
+            });
+        }
+
         async function batchGen(signal) {
+            if (largeBatchDialog.open || signal?.aborted) return;
             if (centering) return;
             if (isGenerating) {
                 StatusManager.log('正在生成，请在本批完成后重试', 'warning');
@@ -10639,21 +10726,28 @@ window.addEventListener("blur", endDrag);
             var list = readGenerationNames();
             if (!list) return;
 
-            const opt = buildRenderOptions();
-            const partByteLimit = exportPartByteLimit();
-            if (templateExceedsExportLimit(opt.template)) {
-                StatusManager.setState('模板尺寸过大', 'warning', '生成', '生成需要同时保留原图和导出画布。请缩小模板后重试');
+            const blocked = exportSizeIssue(sheets, template, templateFile);
+            if (blocked) {
+                StatusManager.setState('模板尺寸过大', 'warning', '生成', blocked);
                 return;
             }
+            const opt = buildRenderOptions();
+            const partByteLimit = exportPartByteLimit();
             const signature = batchSignature(list, opt);
             const deck = exportSheets();
             const keys = cardKeys.slice();
             const total = list.length * (deck?.length || 1);
             const folders = Object.create(null), stems = Object.create(null);
-            const paths = deck && list.map(name => uniqueFileName(name.trim(),folders));
-            if (deck?.some(templateExceedsExportLimit)) {
-                StatusManager.setState('模板尺寸过大','warning','生成','请缩小超出设备上限的模板后重试');
-                return;
+            const batchCount = Math.ceil(list.length / EXPORT_BATCH_SIZE);
+            const templateStems = deck?.map(slot => uniqueFileName(slot.file.name.replace(/\.[^.]+$/, ''), stems));
+            if (total > BATCH_CONFIRM) {
+                const version = templateVersion;
+                if (!await confirmLargeBatch(list.length, deck?.length || 1, signal) || signal?.aborted) return false;
+                if (isGenerating || isDownloading || centering || !template || version !== templateVersion ||
+                    parsedPreviewNames().truncated || signature !== batchSignature(previewNames(), buildRenderOptions())) {
+                    StatusManager.log('生成条件已更改，请核对后重新生成。', 'warning');
+                    return false;
+                }
             }
             isGenerating = true;
             var _t0 = Date.now();
@@ -10661,13 +10755,14 @@ window.addEventListener("blur", endDrag);
             startProgress('生成进度');
             var completed = false;
             StatusManager.setState('正在生成奖状', 'busy', '生成',
-                '开始生成 ' + total + ' 张 ' + opt.ext.toUpperCase() + ' 奖状');
+                '开始生成 ' + total + ' 张 ' + opt.ext.toUpperCase() + ' 奖状' +
+                (total > BATCH_NOTICE ? '，处理时间较长，请保持页面打开。' : ''));
             StatusBar.setProgress('0 / ' + total);
 
             const parts = [];
             const batchKey = newDraftOwner();
             let keptParts = false;
-            let outputCanvas;
+            let outputCanvas, decoded;
             try {
                 if (signal?.aborted) return false;
                 outputCanvas = document.createElement('canvas');
@@ -10683,44 +10778,57 @@ window.addEventListener("blur", endDrag);
                 var used = Object.create(null);
                 let archive = new MiniZip();
                 let encodedBytes = 0;
-                let current = opt, stem;
-                for (var i = 0; i < total; i++) {
-                    if (signal?.aborted) return false;
-                    const index = i % list.length;
-                    if (deck && index === 0) {
-                        const slot = deck[Math.floor(i/list.length)];
-                        if (current.template !== opt.template) current.template.removeAttribute('src');
-                        const image = await decodeSheet(slot.file);
-                        current = { ...opt, template:image, cards:sheetCards(slot,keys) };
-                        if (outputCanvas.width!==slot.width) outputCanvas.width = slot.width;
-                        if (outputCanvas.height!==slot.height) outputCanvas.height = slot.height;
-                        stem = uniqueFileName(slot.file.name.replace(/\.[^.]+$/, ''),stems);
-                    }
-                    const name = list[index].trim();
-                    const fileName = deck ? paths[index] + '/' + stem : uniqueFileName(name,used);
-                    const image = await renderCard(index, name, current, outputContext);
-                    if (image.size > partByteLimit) throw new Error('第 ' + (i + 1) + ' 张奖状文件超过单包上限，请更换导出格式或降低画质');
-                    if (encodedBytes + image.size > partByteLimit || archive._order.length >= 60000) {
-                        await stageExportPart(archive, parts, batchKey + '/' + parts.length, signal);
-                        if (parts.length === 1) StatusManager.log('本批奖状较大，已开始自动分包', 'info');
-                        archive = new MiniZip();
-                        encodedBytes = 0;
-                    }
-                    archive.file(fileName + '.' + opt.ext, image);
-                    encodedBytes += image.size;
-
-                    setProgress(Math.floor(((i + 1) / total) * 100));
-                    StatusBar.setProgress((i + 1) + ' / ' + total);
-
-                    // 给绘制和交互留出时间。小图可以在同一时间片内完成多张。
-                    if (performance.now() - sliceStart >= 12 || i === total - 1) {
-                        await new Promise(resolve => { setTimeout(resolve, 0); });
-                        sliceStart = performance.now();
-                    }
+                async function flushPart() {
+                    if (!archive._order.length) return;
+                    await stageExportPart(archive, parts, batchKey + '/' + parts.length, signal);
+                    archive = new MiniZip();
+                    encodedBytes = 0;
                 }
-
-                if (parts.length) await stageExportPart(archive, parts, batchKey + '/' + parts.length, signal);
-                if (signal?.aborted) return false;
+                let done = 0;
+                // 名单按原序分批。跨批次共用文件名计数和全局记录键，避免同名覆盖或错用单独调整。
+                for (let start = 0; start < list.length; start += EXPORT_BATCH_SIZE) {
+                    if (signal?.aborted) throw new DOMException('生成已停止', 'AbortError');
+                    const batchKeys = keys.slice(start, start + EXPORT_BATCH_SIZE);
+                    const paths = deck && batchKeys.map((_, i) => uniqueFileName(list[start+i].trim(), folders));
+                    if (batchCount > 1) {
+                        StatusManager.setState('正在生成奖状', 'busy', '生成',
+                            '第 ' + (start / EXPORT_BATCH_SIZE + 1) + ' / ' + batchCount + ' 批 · ' + batchKeys.length + ' 条记录');
+                    }
+                    for (let t = 0; t < (deck?.length || 1); t++) {
+                        if (signal?.aborted) throw new DOMException('生成已停止', 'AbortError');
+                        const slot = deck ? deck[t] : opt.single;
+                        if (deck) {
+                            decoded = await decodeSheet(slot.file);
+                            if (outputCanvas.width !== slot.width) outputCanvas.width = slot.width;
+                            if (outputCanvas.height !== slot.height) outputCanvas.height = slot.height;
+                        }
+                        const current = {...opt, template:decoded || opt.template, cards:sheetCards(slot,batchKeys)};
+                        for (let index = 0; index < batchKeys.length; index++) {
+                            if (signal?.aborted) throw new DOMException('生成已停止', 'AbortError');
+                            const name = list[start + index].trim();
+                            const fileName = deck ? paths[index] + '/' + templateStems[t] : uniqueFileName(name,used);
+                            const image = await renderCard(index, name, current, outputContext);
+                            if (image.size > partByteLimit) throw new Error('第 ' + (done + 1) + ' 张奖状文件超过单包上限，请更换导出格式或降低画质');
+                            if (encodedBytes + image.size > partByteLimit || archive._order.length >= 60000) {
+                                await flushPart();
+                                if (parts.length === 1) StatusManager.log('本批奖状较大，已开始自动分包', 'info');
+                            }
+                            archive.file(fileName + '.' + opt.ext, image);
+                            encodedBytes += image.size;
+                            done++;
+                            setProgress(Math.floor(done / total * 100));
+                            StatusBar.setProgress(done + ' / ' + total);
+                            if (performance.now() - sliceStart >= 12 || done === total) {
+                                await new Promise(resolve => setTimeout(resolve, 0));
+                                sliceStart = performance.now();
+                            }
+                        }
+                        decoded?.removeAttribute('src');
+                        decoded = null;
+                    }
+                    if (batchCount > 1 || parts.length) await flushPart();
+                }
+                if (signal?.aborted) throw new DOMException('生成已停止', 'AbortError');
                 rememberExportBatch({ archive: parts.length ? null : archive, parts,
                     templateVersion: opt.templateVersion, signature });
                 StatusManager.addGenCount(total);
@@ -10728,7 +10836,7 @@ window.addEventListener("blur", endDrag);
                 const elapsed = (Date.now() - _t0) / 1000;
                 const format = opt.ext.toUpperCase();
                 const detail = '本批生成 ' + total + ' 张 ' + format + ' 奖状' +
-                    (deck ? '，共 ' + deck.length + ' 个模板，按姓名分文件夹' : '，尺寸 ' + opt.template.width + ' × ' + opt.template.height + ' px') +
+                    (deck ? '，共 ' + deck.length + ' 个模板，按名单记录分文件夹' : '，尺寸 ' + opt.template.width + ' × ' + opt.template.height + ' px') +
                     (elapsed >= 0.1 ? '，用时 ' + elapsed.toFixed(1) + ' 秒' : '') +
                     (parts.length ? '。已分为 ' + parts.length + ' 个 ZIP' : '') +
                     (isCurrent ? '。点击「下载」保存' + (parts.length ? '全部分包' : total === 1 ? '图片' : ' ZIP') :
@@ -10736,7 +10844,7 @@ window.addEventListener("blur", endDrag);
                 StatusManager.setState(isCurrent ? '生成完成' : '上一批奖状已生成', 'success', '生成', detail);
                 completed = true;
             } catch (e) {
-                if (!signal?.aborted) {
+                if (!signal?.aborted || parts.length) {
                     const savedCount = parts.reduce((count, part) => count + part.count, 0);
                     keptParts = savedCount > 0;
                     if (keptParts) {
@@ -10750,6 +10858,7 @@ window.addEventListener("blur", endDrag);
                             : latestBatch ? '。上一批成功的结果已保留' : ''));
                 }
             } finally {
+                decoded?.removeAttribute('src');
                 if (outputCanvas) { outputCanvas.width = 0; outputCanvas.height = 0; }
                 if (!completed && !keptParts) clearExportParts(parts).catch(() => {});
                 isGenerating = false;
@@ -10763,7 +10872,7 @@ window.addEventListener("blur", endDrag);
                     ], 1580);
                 }
                 finishProgress(completed);
-                if (signal?.aborted && !completed) {
+                if (signal?.aborted && !completed && !keptParts) {
                     StatusManager.setState('已停止生成', 'idle', '生成');
                 }
             }
@@ -10844,6 +10953,8 @@ window.addEventListener("blur", endDrag);
                 if (!downloadBlob(saved.blob, filename)) throw new Error('第 ' + (index + 1) + ' 包下载未启动，请点击「下载」重试');
                 batch.nextPart++;
                 setProgress(batch.nextPart * 100 / total);
+                // 大包后紧跟小包时，连续点击可能抢占上一次下载的启动过程。
+                if (batch.nextPart < total) await new Promise(resolve => setTimeout(resolve, 650));
             }
             batch.nextPart = 0;
             batch.downloadDay = null;
@@ -10976,9 +11087,17 @@ window.addEventListener("blur", endDrag);
             e.preventDefault();
             const clipboard = e.clipboardData || window.clipboardData;
             const raw = clipboard?.getData('text') || '';
-            if (raw.length > dom.nameText.maxLength) {
-                StatusManager.log('内容过长，请分批粘贴', 'warning');
-                return;
+            // 剪贴板可能包含不会导入的列。先限制来源大小，选列后再校验实际编辑框容量。
+            if (raw.length > rosterCapacity) {
+                const byteLimit = rosterTextFileMB * 1024 * 1024;
+                if (raw.length > byteLimit || new Blob([raw]).size > byteLimit) {
+                    StatusManager.log('粘贴内容超过 ' + rosterTextFileMB + ' MB，请减少复制范围，原名单已保留', 'warning');
+                    return;
+                }
+                if (!/[\t,;，；]/.test(raw) && raw.replace(/\r\n/g, '\n').length > rosterCapacity) {
+                    StatusManager.log(rosterLengthMessage + '，原名单已保留', 'warning');
+                    return;
+                }
             }
             const original = dom.nameText.value;
             const start = dom.nameText.selectionStart, end = dom.nameText.selectionEnd;
@@ -11022,7 +11141,11 @@ window.addEventListener("blur", endDrag);
             }
             const {text, caret} = rosterInsertion(parsed,context);
             if (text.length > dom.nameText.maxLength) {
-                StatusManager.log('粘贴后名单超出长度上限，原名单已保留', 'warning');
+                StatusManager.log(rosterLengthMessage + '，原名单已保留', 'warning');
+                return;
+            }
+            if (parsed.truncated || parseNames(text).truncated) {
+                StatusManager.log(rosterLimitMessage + '，原名单已保留', 'warning');
                 return;
             }
             cancelNamesImportForEdit();
@@ -11035,14 +11158,20 @@ window.addEventListener("blur", endDrag);
             refreshText();
             scheduleDraftSave();
             StatusManager.log('从剪贴板粘贴了 ' + items.length + ' 条记录，当前可生成 ' + info.names.length * (sheets.length || 1) + ' 张奖状。', 'success');
-            if (parsed.truncated || info.truncated) StatusManager.log('单批最多处理 ' + NAME_LIMIT + ' 条记录，超出的名单请分批处理', 'warning');
+            warnLargeRoster(info.names.length);
         }
 
         dom.nameText.addEventListener('change', () => {
             if (dom.nameText.value === loggedNamesText) return;
             loggedNamesText = dom.nameText.value;
-            const count = parsedPreviewNames().names.length;
+            const parsed = parsedPreviewNames();
+            if (parsed.truncated) {
+                StatusManager.log(rosterLimitMessage, 'warning');
+                return;
+            }
+            const count = parsed.names.length;
             StatusManager.log(count ? '名单已更新，共 ' + count + ' 条记录。' : '名单已清空。', 'success');
+            warnLargeRoster(count);
         });
 
         function setEditableFontSize(size) {
@@ -11692,7 +11821,7 @@ window.addEventListener("blur", endDrag);
         }
 
         function assistantWorkspaceBusy() {
-            return centering || !!keyMotion || isDragging || isGenerating || isDownloading || sheetPicker.open || columnPicker.open || previousBatchDialog.open ||
+            return centering || !!keyMotion || isDragging || isGenerating || isDownloading || sheetPicker.open || columnPicker.open || previousBatchDialog.open || largeBatchDialog.open ||
                 StatusManager.pending.has('模板加载') || StatusManager.pending.has('导入');
         }
 
@@ -11791,10 +11920,10 @@ window.addEventListener("blur", endDrag);
             else if (Number.isInteger(value)) index = value - 1;
             else if (typeof value === 'string') {
                 const matches = state.names.map((name, i) => name === value ? i : -1).filter(i => i >= 0);
-                if (matches.length > 1) throw new Error('名单中有重名，请指定第几张');
+                if (matches.length > 1) throw new Error('名单中有重复记录，请指定第几张');
                 index = matches[0];
             }
-            if (!Number.isInteger(index) || !state.keys[index]) throw new Error('找不到指定的奖状，请确认姓名或页码');
+            if (!Number.isInteger(index) || !state.keys[index]) throw new Error('找不到指定的奖状，请核对名称或页码');
             return index;
         }
 
@@ -11804,7 +11933,7 @@ window.addEventListener("blur", endDrag);
                 const pct = axis + 'Pct', delta = 'd' + axis;
                 const supplied = [axis, pct, delta].filter(key => Object.hasOwn(values, key));
                 if (!supplied.length) continue;
-                if (!limit) throw new Error('请先选择奖状模板，再调整姓名位置');
+                if (!limit) throw new Error('请先选择奖状模板，再调整文字位置');
                 if (supplied.length > 1) throw new Error('同一方向只能指定一种坐标');
                 const key = supplied[0];
                 const output = key === pct ? assistantNumber(values[key], 0, 100, '位置') * limit / 100
@@ -11982,10 +12111,10 @@ window.addEventListener("blur", endDrag);
             if (context.templateVersion!==templateVersion) throw Error('模板已换，请重新操作');
             assertAssistantWorkspaceReady();
             if (action.op==='arrowMode') {
-                if (!['template','name'].includes(action.mode)) throw Error('请选择模板或姓名模式');
+                if (!['template','name'].includes(action.mode)) throw Error('请选择模板或名单模式');
                 if (action.mode==='template' && sheets.length<2) throw Error('切换模板需要至少两个模板');
                 if (switchSheets!==(action.mode==='template')) deckSwitch.click();
-                return {moveView:true,text:switchSheets?'箭头已切换为模板模式':'箭头已切换为姓名模式'};
+                return {moveView:true,text:switchSheets?'箭头已切换为模板模式':'箭头已切换为名单模式'};
             }
             if (action.op==='template') {
                 const target=action.target ?? action.sheet;
@@ -12054,7 +12183,7 @@ window.addEventListener("blur", endDrag);
             const affected=new Map();
             const currentKey = action.target === undefined ? null : state.keys[action.target === 'current'
                 ? assistantReferenceIndex(reference, state) : assistantTarget(action.target, state)];
-            if (action.target !== undefined && !currentKey) throw new Error('找不到指定的奖状，请确认姓名或页码');
+            if (action.target !== undefined && !currentKey) throw new Error('找不到指定的奖状，请核对名称或页码');
             const fields = action.fields;
             if (fields !== undefined && (!Array.isArray(fields) || !fields.length ||
                 fields.some(field => !['x', 'y', 'family', 'fontSize', 'color', 'bold', 'italic', 'imgType', 'quality', 'mode'].includes(field)))) {
@@ -12170,7 +12299,7 @@ window.addEventListener("blur", endDrag);
                 state.editKey=null;
                 return action.scope==='all' ? '本模板全部姓名' : '本模板统一设置（保留单独调整）';
             }
-            if (!template || !state.names.length) throw Error('请先加载模板和姓名');
+            if (!template || !state.names.length) throw Error('请先加载模板并填写名单');
             const index=assistantTarget(action.scope,state);
             const key=state.keys[index], old=state.overrides.get(key);
             const base={...state.shared,...old};
@@ -12183,7 +12312,7 @@ window.addEventListener("blur", endDrag);
             if (changes.fontSize!=null) delete updated.autoSize;
             state.overrides.set(key,updated);
             assistantSelect(state,index);
-            return '第 '+(index+1)+' 个姓名的文字设置';
+            return '第 '+(index+1)+' 条记录的文字设置';
         }
 
         function assistantInkBounds(metric) {
@@ -12698,6 +12827,7 @@ window.addEventListener("blur", endDrag);
         async function autoAdjustCards(action={op:'autoAdjust'},signal) {
             if (!template || centering || isGenerating || StatusManager.pending.has('模板加载') || StatusManager.pending.has('导入'))
                 throw Error('请先加载模板并等待模板和名单读取完成');
+            if (parsedPreviewNames().truncated) throw Error(rosterLimitMessage);
             const inspect=action.op==='checkBorders', borders=inspect || action.op==='fitBorders';
             const names = previewNames().slice(), keys = cardKeys.slice();
             if (!names.length) throw Error('请先填写名单');
@@ -12816,14 +12946,14 @@ window.addEventListener("blur", endDrag);
                 : template.width * assistantNumber(action.leftPct, 0, 100, '左边界') / 100;
             const right = action.rightPct === undefined ? template.width * 0.92
                 : template.width * assistantNumber(action.rightPct, 0, 100, '右边界') / 100;
-            if (right <= left) throw new Error('姓名区域的右边界必须在左边界之后');
+            if (right <= left) throw new Error('文字区域的右边界必须在左边界之后');
             let adjusted = 0;
             let stillTooWide = 0;
             let protectedCount = 0;
             const widePages = [];
             const clippedPages = [];
             const measure = document.createElement('canvas').getContext('2d');
-            if (!measure) throw new Error('无法测量姓名宽度，请稍后重试');
+            if (!measure) throw new Error('无法测量文字宽度，请稍后重试');
             measure.textAlign = 'center';
             measure.textBaseline = 'middle';
             const indices = pages.length ? pages.map(page => assistantTarget(page, state)) : state.names.keys();
@@ -12877,13 +13007,13 @@ window.addEventListener("blur", endDrag);
             }
             if (inspect) {
                 const issues = [];
-                if (widePages.length) issues.push('姓名超出横向范围，仍在画布内 · ' + assistantPageList(widePages));
-                if (clippedPages.length) issues.push('姓名超出画布，导出时会裁切 · ' + assistantPageList(clippedPages));
-                return issues.join('；') || '未发现姓名超出指定范围或画布';
+                if (widePages.length) issues.push('文字超出横向范围，仍在画布内 · ' + assistantPageList(widePages));
+                if (clippedPages.length) issues.push('文字超出画布，导出时会裁切 · ' + assistantPageList(clippedPages));
+                return issues.join('；') || '未发现文字超出指定范围或画布';
             }
-            return adjusted + ' 张超宽姓名已缩小' +
+            return adjusted + ' 张奖状的文字已缩小' +
                 (protectedCount ? '，保留 '+protectedCount+' 张单独调整过的奖状' : '') +
-                (stillTooWide ? '，另有 ' + stillTooWide + ' 张建议扩大姓名区域或手动调整' : '');
+                (stillTooWide ? '，另有 ' + stillTooWide + ' 张建议扩大文字区域或手动调整' : '');
         }
 
         async function assistantAlignNames(state, action, signal, pages, localBounds) {
@@ -12900,7 +13030,7 @@ window.addEventListener("blur", endDrag);
             const middle = (left + right) / 2;
             const requestedGap = action.gap === undefined ? null : assistantNumber(action.gap, 0, template.height, '字底间距');
             const measure = document.createElement('canvas').getContext('2d');
-            if (!measure) throw new Error('无法测量姓名宽度，请稍后重试');
+            if (!measure) throw new Error('无法测量文字宽度，请稍后重试');
             measure.textAlign = 'center';
             measure.textBaseline = 'middle';
             const sharedOnly = !pages.length && (action.target === undefined || action.target === 'shared');
@@ -12987,16 +13117,18 @@ window.addEventListener("blur", endDrag);
             }
             if (pages.length === 1) assistantSelect(state, pages[0] - 1);
             return [(lineY === null ? '已横向居中 ' : '已沿横线上方居中 ') + count + ' 张，字号保留',
-                overflow.length ? (lineY === null ? '姓名超出对齐范围' : '姓名超出横线') +
+                overflow.length ? (lineY === null ? '文字超出对齐范围' : '文字超出横线') +
                     '，仍在画布内 · ' + assistantPageList(overflow) : '',
-                clipped.length ? '姓名超出画布，导出时会裁切 · ' + assistantPageList(clipped) : ''].filter(Boolean).join('；');
+                clipped.length ? '文字超出画布，导出时会裁切 · ' + assistantPageList(clipped) : ''].filter(Boolean).join('；');
         }
 
         function assistantEditNames(state, action) {
+            // 编辑框超出容量时不能用预览缓存覆盖原文。
+            if (parseNames(state.raw).truncated) throw new Error(rosterLimitMessage + '，原名单已保留');
             if (!['append', 'replace', 'remove'].includes(action.mode) || !Array.isArray(action.names) ||
                 (!action.names.length && action.mode !== 'replace') || action.names.length > NAME_LIMIT ||
                 action.names.some(name => typeof name !== 'string' || !name.trim() || name.length > 200 || /[\r\n\u0000-\u001f]/.test(name))) {
-                throw new Error('需要明确要修改的姓名');
+                throw new Error('请检查要修改的名单记录');
             }
             const previousCounts = keyedNames(state.names).counts;
             const names = action.names.map(name => name.trim());
@@ -13004,15 +13136,16 @@ window.addEventListener("blur", endDrag);
                 for (const name of names) {
                     const first = state.names.indexOf(name);
                     if (first < 0 || first !== state.names.lastIndexOf(name)) {
-                        throw new Error('待移除的姓名不存在或有重名');
+                        throw new Error('待移除的记录不存在或有重复');
                     }
                     state.names.splice(first, 1);
                 }
             } else {
                 state.names = action.mode === 'append' ? [...state.names, ...names] : names;
             }
-            if (state.names.length > NAME_LIMIT) throw new Error('单批最多可处理 ' + NAME_LIMIT + ' 条记录');
+            if (state.names.length > NAME_LIMIT) throw new Error(rosterLimitMessage);
             const raw = serializeNames(state.names);
+            if (raw.length > dom.nameText.maxLength) throw new Error(rosterLengthMessage + '，原名单已保留');
             if (JSON.stringify(parseNames(raw).names) !== JSON.stringify(state.names)) {
                 throw new Error('名单有无法完整保留的内容，请检查后重试');
             }
@@ -13127,7 +13260,7 @@ window.addEventListener("blur", endDrag);
                     }
                     case 'single':
                         if (typeof action.enabled !== 'boolean' || !template || state.keys.length < 2) {
-                            throw new Error('切换单独调整模式需要多个姓名。仅调整当前奖状请指定 scope:"current"');
+                            throw new Error('名单只有一条记录，可直接调整当前奖状');
                         }
                         state.editKey = action.enabled ? state.keys[state.index] : null;
                         moveView = true;
@@ -13318,7 +13451,7 @@ window.addEventListener("blur", endDrag);
                     <span class="voice-wave" aria-hidden="true"><i></i><i></i><i></i></span>
                     <span id="voiceCaptionText" role="status"></span>
                 </div>
-        <input type="text" id="chatInput" maxlength="8000" placeholder="输入消息…" aria-label="聊天消息" data-act-keydown="chatSend">
+        <input type="text" id="chatInput" maxlength="16000" placeholder="输入消息…" aria-label="聊天消息" data-act-keydown="chatSend">
             </div>
 <button type="button" class="mic-btn" id="micBtn" data-act-click="mic" data-tip="开始语音输入" aria-label="开始语音输入"><svg class="studio-icon i-mic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-mic"/></svg><svg class="studio-icon i-stop" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-stop"/></svg></button>
 <button class="send-btn" id="chatSendBtn" data-act-click="chatSend" aria-label="发送消息"><svg class="studio-icon i-send" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#studio-icon-send"/></svg></button>
@@ -13391,7 +13524,8 @@ window.addEventListener("blur", endDrag);
 (function () {
 // 厂商表只有一份，在主应用块里的 VendorRegistry（名称 / 地址 / 默认型号 / 型号匹配 / Key 前缀）。
 var CHAT_TIMEOUT = 30000;
-const CHAT_INPUT_LIMIT = 8000;
+const CHAT_INPUT_LIMIT = document.getElementById('chatInput').maxLength;
+const chatLengthMessage = '单条消息最多 ' + CHAT_INPUT_LIMIT + ' 字符，请分段发送。';
 const CHAT_RESPONSE_LIMIT = 1024 * 1024;
 const CHAT_REPLY_LIMIT = 48000;
 const CHAT_PAGE_TURNS = 50;
@@ -13869,6 +14003,10 @@ function providerError(status, data, vendor, provider = vendor?.key) {
     var miniCode = Number(scalar(providerStatus?.status_code));
     var detail = typeof error === 'string' ? error : typeof error?.message === 'string' ? error.message : '';
     var code = scalar(error?.code);
+    if ((status === 400 || status === 413 || status === 422) &&
+        (code === 'context_length_exceeded' || /maximum context length|context window exceeded|prompt is too long|上下文长度超出/i.test(detail))) {
+        return { status, text: '已超出当前模型的上下文长度，请缩短消息或切换模型。' };
+    }
     if (provider === 'claude' && status === 401 && typeof detail === 'string' &&
             /^CORS requests are not allowed\b/i.test(detail)) {
         return { status: 403, code: 'browser-restricted', text: '当前 Claude 组织不允许浏览器直连。' };
@@ -14500,7 +14638,7 @@ const workspaceToolNotes = `
 - {"op":"template","target":5} 切换模板，target 用 1 起的模板号、next 或 previous，保持姓名。要看下一张模板，依次 template 和 preview。仅切换模板不会改变箭头模式。
 - {"op":"arrowMode","mode":"name"} 切换箭头模式，name 为姓名，template 为模板。select 始终只选姓名。
 - {"op":"autoAdjust"} 跟随按钮，开启单独调整时只调整当前奖状，否则批量处理全部模板，当前张成功后恢复统一，其他独立设置保留。{"op":"autoAdjust","scope":"current"} 强制单张，允许重新调整当前独立奖状。明确要求批量时传 sheet:"all"、"current" 或模板号，批量保留独立设置。单张不可与其他模板范围混用。
-- {"op":"checkBorders","sheet":"all"} 按实际位置检查两侧装饰，返回模板号、页码、姓名、风险方向。只读。offset 从 0 起，每次 60 条。{"op":"fitBorders","sheet":"all"} 只缩小超界姓名，保留坐标、其他姓名和单独调整。两者默认全部模板，横线不确定时跳过。
+- {"op":"checkBorders","sheet":"all"} 按实际位置检查两侧装饰，返回模板号、页码、姓名、风险方向。只读。offset 从 0 起，每次 60 条。{"op":"fitBorders","sheet":"all"} 只缩小超界文字，保留坐标、其他姓名和单独调整。两者默认全部模板，横线不确定时跳过。
 - {"op":"text","sheet":3,"scope":"张三","values":{"dy":-5}} 仅改第三个模板的张三。sheet 可用模板号、current 或 all；省略时只编辑当前模板。统一移动所有模板须传 sheet:"all" 和 scope:"shared"。scope 独立指定姓名范围。向上 dy 为负，向左 dx 为负。{"op":"text","sheet":"all","scope":"张三","values":{"bold":true}} 跨模板按姓名改。{"op":"text","sheet":5,"scope":"shared","values":{"fontDelta":1}} 字号加一，保留单独调整。第2个模板全部姓名用 sheet:2、scope:"all"。
 - {"op":"readWorkspace"} 读取模板列表、编号、箭头模式、字号、样式、坐标、模板尺寸、导出设置与可用字体。可用 target 指定奖状；要看实际排版，用 preview。
 - {"op":"findLines"} 与自适应共用姓名栏判断。suggestedNameLine 是首选横线的 number，调用 align 时传这个编号，不能用列表下标。无可靠首选或首选在 topPct、bottomPct 范围外时返回 null，不能默认选第一条。可用 preview 核对或询问用户。limit 最多 12，target 读取指定奖状的文字位置。切换模板后重新查线。
@@ -14523,7 +14661,7 @@ const supportedWorkspaceActions = new Set(workspaceToolNotes.flatMap(note =>
 
 const workspaceToolTopics = {
     layout: { label: '跨模板文字调整、自适应调整、检查装饰边框和仅修超界、精细排版', ops: ['autoAdjust','checkBorders','fitBorders','text', 'findLines', 'align', 'inspect', 'fit'] },
-    preview: { label: '模板与姓名切换、箭头模式、预览、单独调整和重置', ops: ['template','arrowMode','readWorkspace', 'preview', 'select', 'single', 'reset'] },
+    preview: { label: '模板与名单切换、箭头模式、预览、单独调整和重置', ops: ['template','arrowMode','readWorkspace', 'preview', 'select', 'single', 'reset'] },
     roster: { label: '读取与编辑名单', ops: ['readNames', 'names'] },
     export: { label: '导出设置、批量生成与下载', ops: ['output', 'generate', 'download'] },
     history: { label: '查聊天、查改动与撤销', ops: ['readHistory', 'readEdits', 'undo'] },
@@ -14751,7 +14889,7 @@ function workspaceCalls(toolMessage) {
 const legacyWorkspaceGuide = '\n当前接口只支持文字。用户明确要求操作时，仅输出一个完整 JSON 对象 {"actions":[...]}，由软件展示并等待用户确认。普通问答用文字。不要在 JSON 外加说明。需要帮助用 {"actions":[{"op":"readTools","ops":["text"]}]}。操作目录如下\n'+workspaceToolDirectory;
 function reviewWorkspacePlan(actions,signal) {
     const dialog=document.getElementById('workspaceReview');
-    const labels={text:'调整文字',template:'切换模板',select:'切换姓名',autoAdjust:'自适应调整',fitBorders:'只缩小超界姓名',
+    const labels={text:'调整文字',template:'切换模板',select:'切换名单记录',autoAdjust:'自适应调整',fitBorders:'只缩小超界文字',
         checkBorders:'检查边框',arrowMode:'切换箭头模式',single:'单独调整',reset:'恢复统一设置',undo:'撤销',
         names:'修改名单',generate:'生成全部奖状',download:'下载已生成的奖状',theme:'修改主题',output:'修改导出设置',
         align:'对齐姓名',inspect:'检查文字范围',fit:'按范围缩小字号',readNames:'读取名单',readHistory:'读取聊天历史',
@@ -15410,7 +15548,7 @@ window.kkdw_send = async function () {
     if (!text || _sending || _savingKey) return;
     var config = apiConfig;
     if (text.length > CHAT_INPUT_LIMIT) {
-        reportChatIssue('这条消息超过 8000 字符，请拆成几条发。', '消息未发送');
+        reportChatIssue(chatLengthMessage, '消息未发送');
         return;
     }
     if ((config?.key !== '__default__' && config?.key?.length >= 12 && text.includes(config.key)) ||
@@ -16196,7 +16334,7 @@ function startMic(retried = false) {
     }
     const input = document.getElementById('chatInput');
     if (input.value.length >= CHAT_INPUT_LIMIT) {
-        reportChatIssue('输入已达到 8000 字符上限', '语音输入未开始');
+        reportChatIssue('输入已达到 ' + CHAT_INPUT_LIMIT + ' 字符上限', '语音输入未开始');
         return;
     }
     // 主动收起软键盘，避免键盘听写与网页同时占用麦克风。
@@ -16271,7 +16409,7 @@ function startMic(retried = false) {
             requestAnimationFrame(function () { input.scrollLeft = input.scrollWidth; });
             if (dictated.length >= CHAT_INPUT_LIMIT) {
                 stopMic();
-                window.certLog?.('已达到 8000 字符上限，语音输入已停止', 'warning');
+                window.certLog?.('已达到 ' + CHAT_INPUT_LIMIT + ' 字符上限，语音输入已停止', 'warning');
             }
         };
         recording.onerror = function (e) {
@@ -16676,6 +16814,16 @@ function showCopyTip(text = '已复制') {
     window.visualViewport?.addEventListener('scroll', scheduleChatPanelFit, { passive: true });
     panel.addEventListener('focusin', scheduleChatPanelFit);
     panel.addEventListener('focusout', scheduleChatPanelFit);
+    // 单行输入框原生粘贴会无提示地截掉超长部分，先按替换选区后的长度检查。
+    document.getElementById('chatInput').addEventListener('paste', function (event) {
+        const pasted = event.clipboardData?.getData('text/plain');
+        if (!pasted) return;
+        const retained = this.value.length - (this.selectionEnd - this.selectionStart);
+        if (retained + pasted.replace(/\r\n/g, '\n').length > CHAT_INPUT_LIMIT) {
+            event.preventDefault();
+            reportChatIssue('未粘贴。' + chatLengthMessage, '输入内容过长');
+        }
+    });
     document.getElementById('chatInput').addEventListener('input', function () {
         stopMic();
         syncSendButton();
