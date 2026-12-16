@@ -96,7 +96,7 @@ function upstreamRequest(site, messages, maxTokens, env, tools) {
     }
     return { headers, body };
   }
-  if (provider === 'azure') headers['api-key'] = key;
+  if (provider === 'azure' || provider === 'mimo') headers['api-key'] = key;
   else headers.Authorization = 'Bearer ' + key;
   const body = { model, messages, max_tokens: maxTokens };
   if (tools) body.tools = tools;
@@ -105,13 +105,14 @@ function upstreamRequest(site, messages, maxTokens, env, tools) {
     messages[0].content === 'Reply OK.' && maxTokens <= 256;
   const groqThinking = provider === 'groq' && /^openai\/gpt-oss-/.test(model);
   const openAICompletion = provider === 'openai' && /^(?:o[134](?:-|$)|gpt-[56](?:[.-]|$))/i.test(model);
-  if (openAICompletion || groqThinking || provider === 'azure' || provider === 'cerebras') {
+  if (openAICompletion || groqThinking || provider === 'mimo' || provider === 'azure' || provider === 'cerebras') {
     delete body.max_tokens;
     body.max_completion_tokens = maxTokens;
   }
   if (groqThinking && connectionCheck) body.reasoning_effort = 'low';
   if (provider === 'minimax' && /^MiniMax-M3/i.test(model)) body.reasoning_split = true;
-  if (provider === 'deepseek' && /^deepseek-(?:flash|v[4-9])/i.test(model) && connectionCheck) {
+  if (connectionCheck && ((provider === 'deepseek' && /^deepseek-(?:flash|v[4-9])/i.test(model)) ||
+      (provider === 'mimo' && /^mimo-v2\.6-/i.test(model)))) {
     body.thinking = { type: 'disabled' };
   }
   return { headers, body };

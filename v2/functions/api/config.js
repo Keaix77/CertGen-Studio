@@ -1,4 +1,6 @@
 const providerUrls = {
+  mimo: 'https://api.xiaomimimo.com/v1/chat/completions',
+  siliconflow: 'https://api.siliconflow.cn/v1/chat/completions',
   doubao: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
   deepseek: 'https://api.deepseek.com/v1/chat/completions',
   qwen: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
