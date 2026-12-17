@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://keaix7.pages.dev/"><strong>打开工作台 ↗</strong></a>
   &nbsp;&nbsp;·&nbsp;&nbsp; <a href="./v2/#快速开始">使用指南</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp; <a href="./v2/#小助手">小助手</a>
   &nbsp;&nbsp;·&nbsp;&nbsp; <a href="./v2/#部署">自建部署</a>
 </p>
 

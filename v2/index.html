@@ -1017,12 +1017,12 @@
             animation: spin 0.6s linear infinite;
         }
     
-#chatBubble{position:fixed;z-index:9999;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 85%,#fff),var(--accent),var(--accent-hover));color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 24px color-mix(in srgb,var(--accent) 25%,transparent),0 0 0 1px color-mix(in srgb,var(--accent) 15%,transparent),inset 0 1px 0 rgba(255,255,255,.25);cursor:default;user-select:none;right:70px;bottom:24px;will-change:transform,scale;animation:bubIn .55s cubic-bezier(.16,1,.3,1);scale:.97}#chatBubble:active{scale:.92}
+#chatBubble{position:fixed;z-index:9999;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 85%,#fff),var(--accent),var(--accent-hover));color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 24px color-mix(in srgb,var(--accent) 25%,transparent),0 0 0 1px color-mix(in srgb,var(--accent) 15%,transparent),inset 0 1px 0 rgba(255,255,255,.25);cursor:default;user-select:none;right:70px;bottom:clamp(0px,100% - 60px,24px);will-change:transform,scale;animation:bubIn .55s cubic-bezier(.16,1,.3,1);scale:.97}#chatBubble:active{scale:.92}
 @keyframes bubIn{from{opacity:0;transform:scale(.3) translateY(20px)}to{opacity:1;transform:scale(1) translateY(0)}}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @media(prefers-reduced-motion:no-preference){#chatBubble{animation:bubIn .55s cubic-bezier(.16,1,.3,1),float 5s ease-in-out 1s infinite,bubPulse 4s ease-in-out 1s infinite}}#chatBubble:hover{scale:1.02;box-shadow:0 8px 28px color-mix(in srgb,var(--accent) 30%,transparent),0 0 0 1px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 1px 0 rgba(255,255,255,.28);transition:scale .4s cubic-bezier(.16,1,.3,1),box-shadow .4s cubic-bezier(.16,1,.3,1)}
 @keyframes bubPulse{0%,100%{box-shadow:0 8px 32px color-mix(in srgb,var(--accent) 25%,transparent),0 0 0 1px color-mix(in srgb,var(--accent) 15%,transparent)}50%{box-shadow:0 12px 44px color-mix(in srgb,var(--accent) 35%,transparent),0 0 0 1.5px color-mix(in srgb,var(--accent) 22%,transparent)}}
-@media(max-width:600px){#chatBubble{right:16px;bottom:140px}}
+@media(max-width:600px){#chatBubble{right:16px;bottom:clamp(0px,100% - 60px,140px)}}
 
 #chatPanel{position:fixed;z-index:9998;width:300px;max-height:300px;min-height:200px;border-radius:28px;background:color-mix(in srgb,var(--bg-surface-solid) 22%,transparent);backdrop-filter:blur(80px) saturate(1.8);-webkit-backdrop-filter:blur(80px) saturate(1.8);border:0.5px solid color-mix(in srgb,var(--accent) 12%,transparent);box-shadow:0 32px 80px rgba(0,0,0,.06),0 0 0 0.5px color-mix(in srgb,var(--accent) 5%,transparent),inset 0 0 0 0.5px rgba(255,255,255,.08);flex-direction:column;display:none;opacity:0;will-change:transform,opacity,filter;transform:translateY(20px) scale(.94);transition:opacity .35s cubic-bezier(.4,0,.2,1),transform .5s cubic-bezier(.16,1,.3,1),top .35s cubic-bezier(.16,1,.3,1),max-height .35s ease;pointer-events:none;overscroll-behavior:contain}
 #chatPanel::before{content:'';position:absolute;inset:0;border-radius:28px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 8%,transparent) 0%,transparent 60%,color-mix(in srgb,var(--accent) 3%,transparent) 100%);pointer-events:none}
@@ -16568,88 +16568,7 @@ window.kkdw_toggleMic = function () {
 const bub = document.getElementById('chatBubble');
 let bubbleDrag = null;
 let suppressBubbleClick = false;
-// 避让只改变显示偏移，保留默认位置或用户拖动后的锚点。
-const bubbleMobile = matchMedia('(max-width:600px), (pointer:coarse) and (max-width:900px)');
-const bubbleTargets = document.querySelectorAll(
-    '.preview-header, #dragText, .control-panel .studio-action, #nameText, #fontSelWrapper, ' +
-    '.control-panel .toolbar, .cdB-row, .export-options, .draft-recovery-actions, ' +
-    '.control-panel .custom-select-drop, #colorPickerDrop, .status-pro-metrics'
-);
-let bubbleFrame = 0;
-function scheduleBubbleAvoidance() {
-    if (bubbleFrame || bubbleDrag || (!bubbleMobile.matches && !bub.style.translate && !bub.style.transform)) return;
-    bubbleFrame = requestAnimationFrame(avoidBubbleOverlap);
-}
-function avoidBubbleOverlap() {
-    bubbleFrame = 0;
-    if (bubbleDrag || !bub.offsetWidth || window.visualViewport?.scale > 1.02) return;
-    if (!bubbleMobile.matches) {
-        bub.style.removeProperty('transform');
-        bub.style.removeProperty('translate');
-        return;
-    }
-    const x = bub.offsetLeft, y = bub.offsetTop, w = bub.offsetWidth, h = bub.offsetHeight;
-    const top = window.visualViewport?.offsetTop || 0;
-    const low = top + 10, high = top + (window.visualViewport?.height || innerHeight) - h - 10;
-    if (high < low) return;
-    const ranges = [];
-    for (const el of bubbleTargets) {
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height || r.right <= x - 8 || r.left >= x + w + 8) continue;
-        if (r.bottom < low - 8 || r.top > high + h + 8) continue;
-        ranges.push([r.top - h - 8, r.bottom + 8, el]);
-    }
-    // 合并相邻操作区，避免避开一个按钮后遮住另一个。
-    const anchor = Math.min(high, Math.max(low, y));
-    ranges.sort((a,b) => a[0] - b[0]);
-    const previous = parseFloat(bub.style.translate.split(' ')[1]) || 0;
-    function nearestFree(blocked, compact = false, inset = 0) {
-        let up = anchor, down = anchor;
-        const trim = compact ? 6 + inset : 0;
-        for (const [a,b] of blocked) if (a + trim < down && down < b - trim) down = b - trim;
-        for (let i = blocked.length - 1; i >= 0; i--) {
-            const [a,b] = blocked[i];
-            if (a + trim < up && up < b - trim) up = a + trim;
-        }
-        // 临界位置稍微偏向原方向，避免小幅反向滚动时反复换边。
-        const bias = 18 * Math.sign(previous);
-        const edge = compact ? 9 + inset : 0;
-        if (up >= low - edge && (down > high + edge || anchor - up + bias <= down - anchor)) return up;
-        return down <= high + edge ? down : null;
-    }
-    // 横屏高度不足时优先保留主要按钮和预览工具栏的空间。
-    let dest = nearestFree(ranges) ?? nearestFree(ranges, true);
-    // 只在整屏没有常规尺寸的空位时临时收小，拖动时立即恢复。
-    const small = dest == null ? nearestFree(ranges, true, 8) : null;
-    if (small != null) bub.style.setProperty('transform', 'scale(.666667)', 'important');
-    else bub.style.removeProperty('transform');
-    dest ??= small ?? nearestFree(ranges.filter(([, ,el]) =>
-        el.matches('.preview-header, .studio-action, .export-options, .custom-select-drop, #colorPickerDrop')))
-        ?? nearestFree(ranges.filter(([, ,el]) => el.matches('.custom-select-drop, #colorPickerDrop')), true) ?? anchor;
-    if (Math.abs(dest - y - previous) > h && matchMedia('(prefers-reduced-motion:no-preference)').matches) {
-        bub.animate([{opacity:.18}, {opacity:1}], {duration:160, easing:'ease-out'});
-    }
-    if (dest === y) bub.style.removeProperty('translate');
-    else bub.style.setProperty('translate', '0 ' + (dest - y) + 'px', 'important');
-}
-document.querySelector('.app-container').addEventListener('animationend', event => {
-    if (event.target.matches('.app-container, .glass-card, .preview-container, .control-panel, .control-panel .custom-select-drop, #colorPickerDrop')) scheduleBubbleAvoidance();
-});
-window.addEventListener('scroll', scheduleBubbleAvoidance, {capture:true, passive:true});
-window.visualViewport?.addEventListener('resize', scheduleBubbleAvoidance);
-window.visualViewport?.addEventListener('scroll', scheduleBubbleAvoidance);
-bubbleMobile.addEventListener('change', scheduleBubbleAvoidance);
-// 菜单展开时先避让，尺寸变化和动画结束后再校准。
-const menuObserver = new MutationObserver(scheduleBubbleAvoidance);
-for (const trigger of document.querySelectorAll('.control-panel .custom-select-trigger, #colorTrigger')) {
-    menuObserver.observe(trigger, {attributeFilter:['aria-expanded']});
-}
-const bubbleObserver = new ResizeObserver(scheduleBubbleAvoidance);
-for (const el of bubbleTargets) bubbleObserver.observe(el);
-bubbleObserver.observe(document.querySelector('.app-container'));
-scheduleBubbleAvoidance();
 function _clampBubbleInView() {
-    scheduleBubbleAvoidance();
     if (!bub.style.left || !bub.offsetWidth || window.visualViewport?.scale > 1.02) return;
     positionBubble(parseFloat(bub.style.left), parseFloat(bub.style.top));
 }
@@ -16675,20 +16594,19 @@ bub.addEventListener('pointermove', event => {
     if (event.pointerId !== bubbleDrag?.id) return;
     const x = event.clientX - bubbleDrag.x, y = event.clientY - bubbleDrag.y;
     if (!bubbleDrag.moved && Math.hypot(x, y) < 6) return;
-    if (!bubbleDrag.moved) {
-        bub.style.removeProperty('translate');
-        bub.style.removeProperty('transform');
-        bub.setAttribute('data-dragging','');
-    }
+    if (!bubbleDrag.moved) bub.setAttribute('data-dragging','');
     bubbleDrag.moved = true;
     positionBubble(bubbleDrag.left + x, bubbleDrag.top + y);
 });
+// 快速拖动结束后，避免浏览器把下一次轻点当成停止惯性滚动。
+bub.addEventListener('touchmove', event => {
+    if (bubbleDrag?.moved && event.touches.length === 1 && event.cancelable) event.preventDefault();
+}, { passive: false });
 function finishBubbleDrag(event) {
     if (!bubbleDrag || (event.pointerId !== undefined && event.pointerId !== bubbleDrag.id)) return;
     suppressBubbleClick = bubbleDrag.moved;
     bub.removeAttribute('data-dragging');
     bubbleDrag = null;
-    scheduleBubbleAvoidance();
 }
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => bub.addEventListener(type, finishBubbleDrag));
 window.addEventListener('blur', finishBubbleDrag);
