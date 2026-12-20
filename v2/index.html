@@ -5607,7 +5607,10 @@ input:focus, select:focus, textarea:focus {
             touch-action: manipulation;
         }
         .upload-action > input::file-selector-button { cursor: pointer; }
-        .upload-action:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+        .upload-action:has(> input:focus-visible) .studio-action-text {
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
         .studio-action::before,
         .studio-action-sheen {
             position: absolute;
@@ -10131,10 +10134,10 @@ input:focus, select:focus, textarea:focus {
             }
         }, true);
 
-        // 系统选择器由原生文件控件直接打开，选中文件后再播放反馈。
+        // 原生文件控件直接打开选择器，点击时播放反馈，不等待选取结果。
         for (const id of ['imgUpload', 'fileUpload']) {
-            document.getElementById(id).addEventListener('change', event => {
-                if (event.target.files.length) playActionReflection(event.target.closest('.studio-action'));
+            document.getElementById(id).addEventListener('click', event => {
+                playActionReflection(event.currentTarget.closest('.studio-action'));
             });
         }
         document.getElementById("fileUpload").addEventListener("change", async (e) => {
