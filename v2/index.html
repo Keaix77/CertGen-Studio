@@ -5591,6 +5591,23 @@ input:focus, select:focus, textarea:focus {
             box-shadow: inset 0 1px 0 #ffffffb3,
                 0 4px 12px -7px color-mix(in srgb, var(--accent) 68%, transparent) !important;
         }
+        /* 整个按钮面直接命中原生文件控件，保留键盘焦点与触屏滚动。 */
+        .upload-action { letter-spacing: normal; text-transform: none; }
+        .upload-action > input[type="file"] {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            opacity: 0;
+            z-index: 2;
+            cursor: pointer;
+            font-size: 16px;
+            touch-action: manipulation;
+        }
+        .upload-action > input::file-selector-button { cursor: pointer; }
+        .upload-action:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
         .studio-action::before,
         .studio-action-sheen {
             position: absolute;
@@ -5628,7 +5645,7 @@ input:focus, select:focus, textarea:focus {
                 radial-gradient(ellipse at center, var(--action-glint), transparent 72%) 76% 100% / 44% 1px no-repeat,
                 radial-gradient(ellipse 66% 100% at 91% 111%, var(--action-bounce), transparent 76%);
         }
-        .studio-action:active:enabled::before { opacity: 1; }
+        .studio-action:active:is(:enabled, .upload-action)::before { opacity: 1; }
         .studio-action-sheen {
             opacity: 0;
             background: radial-gradient(ellipse at center, var(--action-glint), transparent 72%) 53% 1px / 29% 3px no-repeat,
@@ -5653,23 +5670,23 @@ input:focus, select:focus, textarea:focus {
         #genBtn[data-generated] .gen-complete { display: block; }
         .app-container .control-panel .btn.studio-action:disabled { opacity: .6; cursor: not-allowed; }
         .app-container .control-panel .btn.studio-action[aria-busy="true"] { opacity: 1; }
-        .app-container .control-panel .btn.studio-action:active:enabled {
+        .app-container .control-panel .btn.studio-action:active:is(:enabled, .upload-action) {
             border-color: color-mix(in srgb, var(--accent) 58%, transparent) !important;
             box-shadow: inset 0 2px 8px color-mix(in srgb, var(--accent) 18%, transparent), inset 0 1px 0 var(--action-rim) !important;
         }
         @media (hover: hover) {
-            .app-container .control-panel .btn.studio-action:hover:enabled:not(:active) {
+            .app-container .control-panel .btn.studio-action:hover:is(:enabled, .upload-action):not(:active) {
                 border-color: color-mix(in srgb, var(--accent) 53%, transparent) !important;
                 box-shadow: inset 0 1px 0 var(--action-rim), 0 8px 18px -10px var(--accent) !important;
             }
-            .studio-action:hover:enabled::before { opacity: 1; }
+            .studio-action:hover:is(:enabled, .upload-action)::before { opacity: 1; }
         }
         @media (prefers-reduced-motion: no-preference) {
             .studio-action::before { transition: opacity 220ms ease; }
             .studio-action .studio-action-icon {
                 transition: transform 180ms cubic-bezier(.2,.68,.3,1);
             }
-            .studio-action:active:enabled .studio-action-icon { transform: scale(.88); }
+            .studio-action:active:is(:enabled, .upload-action) .studio-action-icon { transform: scale(.88); }
             #genBtn[data-generated] .gen-complete { animation: gen-mark-in 260ms cubic-bezier(.2,.74,.3,1); }
             @keyframes gen-mark-in {
                 from { opacity: 0; transform: translateY(3px) scale(.82); }
@@ -6503,13 +6520,13 @@ input:focus, select:focus, textarea:focus {
                 
                 <div class="form-group">
                     <div class="label-row"><label>奖状模板</label></div>
-                    <input type="file" id="imgUpload" multiple accept="image/*" style="display:none;">
-                    <button type="button" class="btn btn-secondary studio-action" style="width:100%" data-act-click="pickImg">
+                    <label class="btn btn-secondary studio-action upload-action" style="width:100%" for="imgUpload">
                         <span class="studio-action-sheen" aria-hidden="true"></span>
                         <span class="studio-action-edge-flow" aria-hidden="true"></span>
                         <span class="studio-action-icon" aria-hidden="true"><svg class="studio-icon" viewBox="0 0 24 24" focusable="false"><use href="#studio-icon-image"/></svg></span>
                         <span class="studio-action-text" id="templateStatus">选择图片</span>
-                    </button>
+                        <input type="file" id="imgUpload" multiple accept="image/*" aria-label="选择图片">
+                    </label>
                 </div>
 
                 <div class="form-group list-feedback-host">
@@ -6520,13 +6537,13 @@ input:focus, select:focus, textarea:focus {
                     </div>
                     <textarea id="nameText" aria-label="名单" maxlength="300000" placeholder="城东校区&#10;城西校区&#10;城南校区&#10;城北校区"></textarea>
                     <div class="btn-group" style="margin-top: 10px;">
-                        <button type="button" class="btn btn-secondary studio-action" data-act-click="pickNames">
+                        <label class="btn btn-secondary studio-action upload-action" for="fileUpload">
                             <span class="studio-action-sheen" aria-hidden="true"></span>
                             <span class="studio-action-edge-flow" aria-hidden="true"></span>
                             <span class="studio-action-icon" aria-hidden="true"><svg class="studio-icon" viewBox="0 0 24 24" focusable="false"><use href="#studio-icon-import"/></svg></span>
                             <span class="studio-action-text">导入名单</span>
-                        </button>
-                        <input type="file" id="fileUpload" accept=".txt,.csv,.docx,.xlsx" style="display:none;">
+                            <input type="file" id="fileUpload" accept=".txt,.csv,.docx,.xlsx" aria-label="导入名单">
+                        </label>
                     </div>
                 </div>
             </div>
@@ -8625,7 +8642,7 @@ input:focus, select:focus, textarea:focus {
             window.certgenChatDraft?.restore(record.assistant, sheetSetId);
             showOfferedDraft(null);
             draftRestore.disabled = draftDismiss.disabled = false;
-            document.querySelector('[data-act-click="pickImg"]').focus({ preventScroll: true });
+            document.getElementById('imgUpload').focus({ preventScroll: true });
         }
 
         async function restoreWorkspaceDraft() {
@@ -8705,7 +8722,7 @@ input:focus, select:focus, textarea:focus {
                         if (offeredDraft) {
                             draftDetail.textContent = '草稿已在另一标签页更新，请重新选择';
                         } else {
-                            document.querySelector('[data-act-click="pickImg"]').focus({ preventScroll: true });
+                            document.getElementById('imgUpload').focus({ preventScroll: true });
                         }
                     }
                 } catch {
@@ -10095,6 +10112,31 @@ input:focus, select:focus, textarea:focus {
             StatusManager.setState('名单已保留', 'ready', '导入', '导入已停止，当前名单已保留');
         }
 
+        // WebKit 可能将标题或间隙上的轻点转给附近的按钮。仅接受从同一控件开始的触摸。
+        const touchControlSelector = '.control-panel button, .upload-action, #chatBubble';
+        let touchStartControl;
+        document.addEventListener('pointerdown', event => {
+            if (!event.isPrimary) return;
+            touchStartControl = event.pointerType === 'touch'
+                ? event.target.closest(touchControlSelector) : undefined;
+        }, true);
+        document.addEventListener('click', event => {
+            if (!event.isTrusted || !event.detail || touchStartControl === undefined) return;
+            const origin = touchStartControl;
+            touchStartControl = undefined;
+            const control = event.target.closest(touchControlSelector);
+            if (control && control !== origin) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+            }
+        }, true);
+
+        // 系统选择器由原生文件控件直接打开，选中文件后再播放反馈。
+        for (const id of ['imgUpload', 'fileUpload']) {
+            document.getElementById(id).addEventListener('change', event => {
+                if (event.target.files.length) playActionReflection(event.target.closest('.studio-action'));
+            });
+        }
         document.getElementById("fileUpload").addEventListener("change", async (e) => {
             const file = e.target.files[0]; if (!file) return;
             const importId = ++namesImportId;
@@ -10310,7 +10352,7 @@ input:focus, select:focus, textarea:focus {
                 ctx.drawImage(backdrop, 0, 0);
                 dom.canvas.style.display = 'block';
                 dom.templateStatus.textContent = '模板加载完成';
-                const templateButton = dom.templateStatus.closest('button');
+                const templateButton = document.getElementById('imgUpload');
                 templateButton.dataset.tip = '更换奖状模板';
                 templateButton.setAttribute('aria-label', '更换奖状模板');
                 if (recovery) {
@@ -11845,19 +11887,6 @@ window.addEventListener("blur", endDrag);
         };
         // ====================== 事件委托（主界面） ======================
         // 主界面通过 data-act 属性将控件绑定到动作表。
-        function openUploadPicker(button, inputId, label) {
-            const input = document.getElementById(inputId);
-            // 在本次用户点击中同步请求系统选择器，动画和日志放在请求之后。
-            try {
-                input.click();
-            } catch {
-                StatusManager.log('无法打开' + label + '选择窗口，请重新点击', 'warning');
-                return;
-            }
-            playActionReflection(button);
-            StatusManager.log('已请求选择' + label, 'info');
-        }
-
         var MAIN_ACTIONS = {
             // 换颜色时保持当前的日/夜模式：以前这里读 el.dataset.mode（按钮上写死 light），
             // 结果是切到夜间再点任何主题都会被拉回白天，闪一下眼。
@@ -11876,12 +11905,6 @@ window.addEventListener("blur", endDrag);
                 ], 540);
             },
             toggleMode: function () { window.toggleMode(); },
-            pickImg: function (el) {
-                openUploadPicker(el, 'imgUpload', '模板');
-            },
-            pickNames: function (el) {
-                openUploadPicker(el, 'fileUpload', '名单');
-            },
             bold: function () { toggleStyle('bold'); },
             italic: function () { toggleStyle('italic'); },
             toggleColorPicker: function () { toggleColorPicker(); },
