@@ -8151,7 +8151,10 @@ input:focus, select:focus, textarea:focus {
         function onFontChange(name, display) {
             const changed = name && name !== editableTextStyle().family;
             if (!changed) return;
-            if (!updateCardOverride({ family: name })) dom.fontSelValue = name;
+            if (!updateCardOverride({ family: name })) {
+                dom.fontSelValue = name;
+                fitCurrentSyncedPosition();
+            }
             refreshText();
             saveSettings();
             StatusManager.log(textScopeLabel() + '字体已设为「' + (display || name) + '」', 'success');
@@ -8159,7 +8162,10 @@ input:focus, select:focus, textarea:focus {
         function toggleStyle(type) {
             const on = !editableTextStyle()[type];
             if (updateCardOverride({ [type]: on })) paintStyleFlag(type, on);
-            else setStyleFlag(type, on);
+            else {
+                setStyleFlag(type, on);
+                fitCurrentSyncedPosition();
+            }
             refreshText();
             saveSettings();
             const label = type === 'bold' ? '加粗' : '斜体';
@@ -8208,6 +8214,44 @@ input:focus, select:focus, textarea:focus {
         const movedSheetAxes = new Map();
         function finishSharedPosition() {
             if (!movedSheetAxes.size) return;
+            try { fitSharedPositions(movedSheetAxes); }
+            finally { movedSheetAxes.clear(); }
+        }
+
+        // 仅复查其他尺寸模板同步过来的轴。直接编辑过的坐标和单独调整不参与。
+        let rosterFitPending = false;
+        function fitRosterPositions() {
+            rosterFitPending = false;
+            fitSyncedPositions(sheets);
+        }
+
+        function fitCurrentSyncedPosition() {
+            const slot = sheets[sheetIndex];
+            if (slot?.syncedAxes) fitSyncedPositions([slot]);
+        }
+
+        function fitSyncedPositions(slots, history) {
+            if (!slots.some(slot => slot.syncedAxes)) return;
+            const names = previewNames();
+            if (!names.length) return;
+            saveSheet();
+            const targets = new Map();
+            for (const slot of slots) {
+                if (!slot.syncedAxes) continue;
+                const x = slot.syncedAxes.x === slot.shared.x;
+                const y = slot.syncedAxes.y === slot.shared.y;
+                if (x || y) targets.set(slot, {x, y});
+            }
+            if (targets.size) fitSharedPositions(targets, history);
+        }
+
+        function finishRosterEdit() {
+            if (!rosterFitPending) return;
+            fitRosterPositions();
+            refreshText();
+        }
+
+        function fitSharedPositions(targets, history) {
             // 仅越界时向内留两像素，避免抗锯齿笔画贴边。空间不足时优先放下文字。
             function fitAxis(value, min, max) {
                 if (min > max || (value >= min && value <= max)) return value;
@@ -8220,9 +8264,9 @@ input:focus, select:focus, textarea:focus {
             try {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                for (const [slot, axes] of movedSheetAxes) {
+                for (const [slot, axes] of targets) {
                     const index = sheets.indexOf(slot);
-                    if (index < 0 || index === sheetIndex) continue;
+                    if (index < 0) continue;
                     let left = 0, right = slot.width, top = 0, bottom = slot.height;
                     const shared = slotStyle(slot);
                     let lastStyle, offset;
@@ -8237,25 +8281,50 @@ input:focus, select:focus, textarea:focus {
                             lastStyle = style;
                         }
                         const metric = ctx.measureText(names[i]);
-                        if (axes.x) {
+                        if (axes.x && !override?.autoX) {
                             const ink = assistantInkBounds(metric);
                             left = Math.max(left, Math.ceil(ink.left));
                             right = Math.min(right, Math.floor(slot.width - ink.right));
                         }
-                        if (axes.y) {
+                        if (axes.y && !override?.autoY) {
                             top = Math.max(top, Math.ceil((metric.actualBoundingBoxAscent ?? style.canvasSize / 2) + offset));
                             bottom = Math.min(bottom, Math.floor(slot.height - (metric.actualBoundingBoxDescent ?? style.canvasSize / 2) + offset));
                         }
                     }
                     const { x, y } = slot.shared;
-                    if (axes.x) slot.shared.x = fitAxis(x, left, right);
-                    if (axes.y) slot.shared.y = fitAxis(y, top, bottom);
+                    slot.syncedAxes ??= {};
+                    if (axes.x) slot.syncedAxes.x = slot.shared.x = fitAxis(x, left, right);
+                    if (axes.y) slot.syncedAxes.y = slot.shared.y = fitAxis(y, top, bottom);
+                    // 只改过样式的独立奖状仍在继承坐标。统一位置纠偏时固定其原来的实际位置。
+                    if (x !== slot.shared.x || y !== slot.shared.y) {
+                        for (const [key, item] of slot.overrides) {
+                            if (!hasIndividualEdit(item)) continue;
+                            if ((x === slot.shared.x || item.x != null) && (y === slot.shared.y || item.y != null)) continue;
+                            const fixed = { ...item };
+                            for (const [field, value] of Object.entries({x,y})) {
+                                if (slot.shared[field] === value || item[field] != null) continue;
+                                fixed[field] = value;
+                                history?.push({sheet:index+1,group:'card',key,field,before:undefined,after:value,protectedValue:true});
+                            }
+                            slot.overrides.set(key, fixed);
+                            if (index === sheetIndex) cardOverrides.set(key, fixed);
+                        }
+                    }
+                    if (history) {
+                        for (const [field,before] of Object.entries({x,y})) {
+                            const after = slot.shared[field];
+                            if (after !== before) history.push({sheet:index+1,group:'shared',field,before,after,synced:true});
+                        }
+                    }
+                    if (index === sheetIndex) {
+                        textX = slot.shared.x;
+                        textY = slot.shared.y;
+                    }
                     if (left > right || top > bottom) oversized.push(index + 1);
                     else if (x !== slot.shared.x || y !== slot.shared.y) moved.push(index + 1);
                 }
             } finally {
                 ctx.restore();
-                movedSheetAxes.clear();
             }
             if (moved.length) {
                 scheduleDraftSave();
@@ -8279,12 +8348,16 @@ input:focus, select:focus, textarea:focus {
                 // 两个轴是同一个位置。即使仅修改一轴，也保存另一轴目前的实际值。
                 updateCardOverride({ ...visible, ...changes });
             } else {
-                releaseCurrentOverride(key);
+                const rejoined = releaseCurrentOverride(key);
                 const shared = { x:textX, y:textY };
                 applySharedPosition(shared, cardOverrides, size, changes.x, changes.y);
                 textX = shared.x;
                 textY = shared.y;
                 for (const slot of sheets) {
+                    if (slot.syncedAxes) {
+                        if (changes.x != null) delete slot.syncedAxes.x;
+                        if (changes.y != null) delete slot.syncedAxes.y;
+                    }
                     if (slot === sheets[sheetIndex]) continue;
                     applySharedPosition(slot.shared, slot.overrides, slot, changes.x, changes.y);
                     if (slot.width !== size.width || slot.height !== size.height) {
@@ -8294,6 +8367,8 @@ input:focus, select:focus, textarea:focus {
                         movedSheetAxes.set(slot, axes);
                     }
                 }
+                // 只复查未被本次手动定位覆盖的同步轴。
+                if (rejoined) fitCurrentSyncedPosition();
             }
             scheduleDraftSave();
             return true;
@@ -8410,13 +8485,18 @@ input:focus, select:focus, textarea:focus {
         const draftRestore = document.getElementById('draftRestore');
         const draftDismiss = document.getElementById('draftDismiss');
         let draftDatabase, draftOpening;
-        let draftOwner = newDraftOwner(), draftClaimed = false, restoredDraftOwner = null;
+        let draftOwner = newDraftId(), draftClaimed = false, restoredDraftVersion = null;
         let draftTimer, draftDirty = false, draftStorageWarned = false;
         let warnedDraftConflictOwner = null;
         let offeredDraft = null;
 
-        function newDraftOwner() {
+        function newDraftId() {
             return globalThis.crypto?.randomUUID?.() ?? Date.now() + '-' + Math.random().toString(36).slice(2);
+        }
+
+        // 同一标签页会连续保存多个版本。比较和写入或删除必须在同一个事务内完成。
+        function sameDraftVersion(saved, expected) {
+            return !!expected && saved.owner === expected.owner && saved.revision === expected.revision;
         }
 
         function openDraftDatabase() {
@@ -8482,15 +8562,34 @@ input:focus, select:focus, textarea:focus {
             }
         }
 
-        function writeDraftSnapshot(db, owner) {
+        // 部分 WebKit 临时会话支持 IndexedDB，但拒绝直接存储 File 和 Blob。
+        function rejectsStoredBlob(error) {
+            return error?.name === 'UnknownError' && /blob|file data/i.test(error.message);
+        }
+
+        async function encodeDraftFile(file) {
+            return { bytes: await file.arrayBuffer(), name: file.name, type: file.type, lastModified: file.lastModified };
+        }
+
+        function decodeDraftFile(value) {
+            return value?.bytes instanceof ArrayBuffer && typeof value.name === 'string'
+                ? new File([value.bytes], value.name, { type: value.type, lastModified: value.lastModified })
+                : value;
+        }
+
+        let draftWriteId = 0;
+        function writeDraftSnapshot(db, owner, fallback = null) {
             if (owner !== draftOwner || !draftDirty) return;
+            const writeId = ++draftWriteId;
             const edits = collectDraftEdits();
             if (!cardKeys.length) {
-                const restoredOwner = restoredDraftOwner;
-                draftDirty = draftClaimed = false;
-                restoredDraftOwner = null;
-                draftOwner = newDraftOwner();
-                removeStoredDraft(db, owner, restoredOwner).catch(warnDraftStorage);
+                const restored = restoredDraftVersion;
+                draftDirty = false;
+                // 清空后重新输入也不能夺回已由其他页面更新的草稿。
+                draftClaimed ||= !!restored;
+                restoredDraftVersion = null;
+                draftOwner = newDraftId();
+                removeStoredDraft(db, owner, restored).catch(warnDraftStorage);
                 return;
             }
             saveSheet();
@@ -8499,7 +8598,7 @@ input:focus, select:focus, textarea:focus {
                 ...edits,
                 sheets: sheets.length ? sheets.map(({file, ...data}) => data) : undefined, sheetIndex,
                 sheetToken: sheets.length ? owner + '/' + sheetSetId : null,
-                owner,
+                owner, revision: newDraftId(),
                 templateToken: owner + '/' + templateVersion,
                 previewIndex,
                 count: cardKeys.length * (sheets.length || 1),
@@ -8518,17 +8617,17 @@ input:focus, select:focus, textarea:focus {
                     if (owner !== draftOwner) return;
                     if (saved?.owner !== owner) {
                         // 已保存过的标签页不能覆盖其他标签页后来保存的草稿。
-                        if (saved && (draftClaimed || (restoredDraftOwner && saved.owner !== restoredDraftOwner))) {
+                        if (saved && (draftClaimed || (restoredDraftVersion && !sameDraftVersion(saved, restoredDraftVersion)))) {
                             conflictOwner = saved.owner;
                             return;
                         }
                         draftClaimed = tookOwnership = true;
                     }
+                    if (saved?.templateToken !== record.templateToken) store.put(fallback?.file ?? file, 'template');
                     if (saved?.sheetToken !== record.sheetToken) {
-                        if (record.sheetToken) store.put(sheetFiles, 'sheetFiles');
-                        else store.delete('sheetFiles');
+                        if (record.sheetToken) store.put(fallback?.group ?? sheetFiles, 'sheetFiles');
+                        else if (saved?.sheetToken) store.delete('sheetFiles');
                     }
-                    if (saved?.templateToken !== record.templateToken) store.put(file, 'template');
                     store.put(record, 'draft');
                 };
                 tx.oncomplete = () => {
@@ -8541,7 +8640,7 @@ input:focus, select:focus, textarea:focus {
                         return;
                     }
                     warnedDraftConflictOwner = null;
-                    restoredDraftOwner = null;
+                    restoredDraftVersion = null;
                     draftStorageWarned = false;
                     if (tookOwnership) showOfferedDraft(null);
                 };
@@ -8549,6 +8648,17 @@ input:focus, select:focus, textarea:focus {
                     if (owner !== draftOwner) return;
                     if (tookOwnership) draftClaimed = false;
                     draftDirty = true;
+                    if (!fallback && rejectsStoredBlob(tx.error)) {
+                        // 转换期间可能继续编辑、换模板或清空工作区。只重试当前版本，并重新采集编辑值。
+                        const current = () => owner === draftOwner && writeId === draftWriteId &&
+                            file === templateFile && record.templateToken === owner + '/' + templateVersion &&
+                            record.sheetToken === (sheets.length ? owner + '/' + sheetSetId : null);
+                        const files = previous.result?.sheetToken === record.sheetToken ? [] : sheetFiles;
+                        Promise.all([file, ...files].map(encodeDraftFile)).then(([encoded, ...group]) => {
+                            if (current()) writeDraftSnapshot(db, owner, { file: encoded, group: files.length ? group : null });
+                        }).catch(() => { if (current()) warnDraftStorage(); });
+                        return;
+                    }
                     warnDraftStorage();
                 };
             } catch {
@@ -8556,7 +8666,7 @@ input:focus, select:focus, textarea:focus {
             }
         }
 
-        function removeStoredDraft(db, owner, restoredOwner = null) {
+        function removeStoredDraft(db, owner, expected = null) {
             return new Promise((resolve, reject) => {
                 const tx = db.transaction('workspace', 'readwrite');
                 const store = tx.objectStore('workspace');
@@ -8565,7 +8675,7 @@ input:focus, select:focus, textarea:focus {
                 request.onsuccess = () => {
                     const saved = request.result;
                     if (!saved?.owner) return;
-                    if (saved.owner !== owner && saved.owner !== restoredOwner) {
+                    if (saved.owner !== owner && !sameDraftVersion(saved, expected)) {
                         remaining = saved;
                         return;
                     }
@@ -8710,8 +8820,9 @@ input:focus, select:focus, textarea:focus {
             clearTimeout(draftTimer);
             draftTimer = null;
             draftDirty = draftClaimed = false;
-            draftOwner = newDraftOwner();
-            restoredDraftOwner = record.owner;
+            draftOwner = newDraftId();
+            restoredDraftVersion = { owner: record.owner, revision: record.revision };
+            fitRosterPositions();
             window.certgenChatDraft?.restore(record.assistant, sheetSetId);
             showOfferedDraft(null);
             draftRestore.disabled = draftDismiss.disabled = false;
@@ -8734,7 +8845,10 @@ input:focus, select:focus, textarea:focus {
                 draftDetail.textContent = '暂时无法恢复，请重试';
             };
             try {
-                const { record, file, group } = await readStoredDraft(await openDraftDatabase(), true);
+                const stored = await readStoredDraft(await openDraftDatabase(), true);
+                const record = stored.record;
+                const file = decodeDraftFile(stored.file);
+                const group = Array.isArray(stored.group) ? stored.group.map(decodeDraftFile) : stored.group;
                 const canApply = () => !window.certgenChatDraft?.busy() && draftWorkSignature() === initialWork;
                 if (loadId !== templateLoadId || !canApply()) {
                     failed();
@@ -8785,12 +8899,12 @@ input:focus, select:focus, textarea:focus {
             draftRestore.addEventListener('click', restoreWorkspaceDraft);
             draftDismiss.addEventListener('click', async () => {
                 if (!offeredDraft || draftDismiss.disabled) return;
-                const owner = offeredDraft.owner;
+                const requested = offeredDraft;
                 const restoreWasDisabled = draftRestore.disabled;
                 draftRestore.disabled = draftDismiss.disabled = true;
                 try {
-                    const remaining = await removeStoredDraft(await openDraftDatabase(), owner);
-                    if (offeredDraft?.owner === owner) {
+                    const remaining = await removeStoredDraft(await openDraftDatabase(), null, requested);
+                    if (offeredDraft === requested) {
                         showOfferedDraft(remaining);
                         if (offeredDraft) {
                             draftDetail.textContent = '草稿已在另一标签页更新，请重新选择';
@@ -8799,10 +8913,10 @@ input:focus, select:focus, textarea:focus {
                         }
                     }
                 } catch {
-                    if (offeredDraft?.owner === owner) draftDetail.textContent = '暂时无法删除草稿，请重试';
+                    if (offeredDraft === requested) draftDetail.textContent = '暂时无法删除草稿，请重试';
                 } finally {
                     draftDismiss.disabled = false;
-                    draftRestore.disabled = restoreWasDisabled && offeredDraft?.owner === owner;
+                    draftRestore.disabled = restoreWasDisabled && offeredDraft === requested;
                 }
             });
             const saveBeforeLeaving = () => {
@@ -9044,12 +9158,50 @@ input:focus, select:focus, textarea:focus {
             for (var guard = 0; guard < 3; guard++) {
                 if (s.length < 2) break;
                 var a = s.charAt(0), b = s.charAt(s.length - 1);
-                if (pairs[a] && pairs[a] === b) s = s.slice(1, -1).trim();
-                else break;
+                if (pairs[a] !== b) break;
+                // 首对括号提前闭合时，两端属于不同的注释，如「（一）班（甲组）」。
+                if (a !== b) {
+                    let depth = 0;
+                    for (let i = 0; i < s.length - 1; i++) {
+                        if (s[i] === a) depth++;
+                        if (s[i] === b) depth--;
+                        if (depth === 0) return s;
+                    }
+                    if (depth !== 1) break;
+                }
+                s = s.slice(1, -1).trim();
             }
             return s;
         }
 
+        // 先识别共用“班”或“年级”的完整对象，再去掉明确的外层序号。
+        const jointClass = /^(?:[一二三四五六七八九十\d]+年级|[初高][一二三\d])?(?:[一二三四五六七八九十零〇百\d]+ *、 *)+[一二三四五六七八九十零〇百\d]+ *(?:班|年级)(?: *[（(][^()（）\n]+[）)])*$/;
+        function jointClassName(value) {
+            if (!value.includes('、')) return '';
+            const name = value.trim().replace(/^(?:[-•·*—①-⑳]|[（(][\d一二三四五六七八九十]{1,3}[）)]|[\d一二三四五六七八九十]{1,3}[.．)）:：])\s*/, '');
+            return jointClass.test(name) ? name : '';
+        }
+        // 从班、年级后缀往前收集连续班号，前面的姓名仍按普通名单拆分。
+        function splitJointGroup(group) {
+            const whole = jointClassName(group);
+            if (whole) return [whole];
+            // 括号内的顿号属于组别说明。
+            const note = /(?:班|年级)((?: *[（(][^()（）\n]+[）)])+\s*)$/.exec(group)?.[1];
+            const parts = (note ? group.slice(0, -note.length) : group).split(/、+/);
+            if (note) parts[parts.length - 1] += note;
+            if (parts.length < 2) return parts;
+            let start = parts.length - 1;
+            while (start > 0 && /^[一二三四五六七八九十零〇百\d]+$/.test(parts[start - 1].trim())) start--;
+            // 第一个班号还可能带有年级、序号或前面用双空格隔开的姓名。
+            if (start > 0) {
+                const prefix = parts[start - 1].trim().split(/\s{2,}/);
+                const first = prefix.pop();
+                const joint = jointClassName(first + '、' + parts.slice(start).join('、'));
+                if (joint) return parts.slice(0, start - 1).concat(prefix, joint);
+            }
+            const joint = jointClassName(parts.slice(start).join('、'));
+            return joint ? parts.slice(0, start).concat(joint) : parts;
+        }
         function cleanName(raw) {
             var s = String(raw == null ? '' : raw)
                 .replace(/[\u200B\u2060\uFEFF]/g, '')    // 保留姓名文字和组合表情中的连接符
@@ -9057,8 +9209,10 @@ input:focus, select:focus, textarea:focus {
                 .trim();
             if (!s) return '';
             // 列表编号前缀：1. / 2、/ (3) / ① / 一、/ （二） / - / •
+            const joint = jointClassName(s);
+            if (joint) return joint;
             // 每次去编号前都保护班号，兼容「1. （一）班」「①班」「3.2班」。
-            s = s.replace(/^(?:(?!\d+[.．]\d+\s*班)(?:[-•·*—]|\d{1,3}\s*[.、．)）:：]|(?:[（(]\s*(?:\d{1,3}|[一二三四五六七八九十])\s*[)）]|[①-⑳])(?!\s*班)|[一二三四五六七八九十]\s*[、．.）)])\s*)+/, '');
+            s = s.replace(/^(?:(?![\d一二三四五六七八九十]+[.．][\d一二三四五六七八九十]+\s*班)(?:[-•·*—]|\d{1,3}\s*[.、．)）:：]|(?:[（(]\s*(?:\d{1,3}|[一二三四五六七八九十])\s*[)）]|[①-⑳])(?!\s*班)|[一二三四五六七八九十]\s*[、．.）)])\s*)+/, '');
             s = stripNameWrappers(s);
             // 去掉首尾残留的中文标点（张三。 / 、李四）
             s = s.replace(/^[。；;，,、\s]+/, '').replace(/[。；;，,、\s]+$/, '');
@@ -9105,12 +9259,25 @@ input:focus, select:focus, textarea:focus {
 
         // 单行 → 名字数组。分级：逗号类 → Tab → 弱分隔；只按本行判断，不受其它行影响
         function splitLine(line, spaceMode) {
-            if (/[，,、;；|]/.test(line)) {                            // 逗号/顿号/分号/竖线：一定拆
-                var raw = line.split(/[，,、;；|]+/);
+            if (/[，,、;；|]/.test(line)) {
+                var raw = line.split(/[，,;；|]+/).flatMap(part => {
+                    if (!part.includes('、')) return [part];
+                    const groups = part.trim().split(/((?:班|年级)(?: *[（(][^()（）\n]+[）)])*)(?:、+|\s{2,})/);
+                    const records = [];
+                    let found = false;
+                    for (let i = 0; i < groups.length; i += 2) {
+                        const group = groups[i] + (groups[i + 1] || '');
+                        for (const item of splitJointGroup(group)) {
+                            if (item.includes('、')) found = true;
+                            records.push(item);
+                        }
+                    }
+                    return found ? records : part.split(/、+/);
+                });
                 var out = [];
                 for (var i = 0; i < raw.length; i++) {
                     if (!raw[i].trim()) continue;
-                    var sub = splitWeak(raw[i], spaceMode);            // 段内还能再按空格细分
+                    var sub = jointClass.test(raw[i]) ? [raw[i]] : splitWeak(raw[i], spaceMode);
                     for (var k = 0; k < sub.length; k++) out.push(sub[k]);
                 }
                 return out;
@@ -9216,7 +9383,7 @@ input:focus, select:focus, textarea:focus {
                 if (!s.includes(candidate)) return;
                 var sample = parseCsvRows(s, candidate, 20);
                 var header = findTableHeader(sample, 0);
-                if (!header && /[，；]/.test(candidate)) return;
+                if (!header && /[，；]/.test(candidate) && !sample[0]?.some(isNameHeader)) return;
                 var start = header ? header.row : sample.findIndex(function (row) { return row.length > 1; });
                 if (start < 0 || sample[start].length < 2) return;
                 var width = sample[start].length;
@@ -9231,19 +9398,48 @@ input:focus, select:focus, textarea:focus {
             return /^(?:(?:学生|人员|获奖人|获奖者|参赛者|获奖学生|获奖)?姓名|名字|名称|(?:获奖|所属|所在|参赛)?(?:班级|学校|单位|校区|团体|团队|组织|集体|机构)(?:名称)?|班别|年级|部门|获奖对象|获奖人|获奖者|获奖人员|获奖名称|name|class|school|grade|department|organi[sz]ation)$/i.test(rosterCell(value));
         }
 
-        const rosterTitle = /^(?:\d{4}\s*(?:[-—至]\s*\d{4}\s*)?(?:学?年度?|届)?\s*)?(?:获奖|得奖|参赛|表彰)(?:人员|学生|班级|学校|单位|对象)?名单[：:]?$/;
+        // 活动名、学年或学期可出现在名单标题前。仍须有独立的字段行才能跳过标题。
+        const rosterTitle = /(?:获奖|得奖|参赛|表彰|优秀)(?:人员|学生|班级|学校|单位|对象)?名单[：:]?$/;
+        const rosterMetadata = /^(?:序号|编号|学号|工号|性别|年龄|日期|出生日期|成绩|电话|手机号|邮箱|备注|id|no\.?|date|notes?)$/i;
+        function isRosterField(label) {
+            // “班级人数（人）”“获奖等级”等由限定词、字段名和可选单位组成。
+            const field = label.replace(/\s+/g,'').replace(/[（(](?:人|名|个|分|次|位|必填|选填)[）)]$/, '');
+            if (rosterMetadata.test(field)) return true;
+            return /^(?:(?:获奖|得奖|参赛|比赛|竞赛|评选|学校|班级|单位|校区|团队|学生|报名|联系)?(?:类型|类别|组别|分组|奖项|奖别|奖级|等次|等级|级别|奖次|名次|排名|分数|项目|情况|结果|人数|数量|负责人|联系人|指导老师|指导教师|班主任|地址|联系方式|电话|编号)|type|category|award|rank|score)$/i.test(field);
+        }
+        // “学校”“校区”等也可能是数据值。结合其他列和同列后续记录判断。
+        function isRosterHeaderRow(rows, index) {
+            const row = rows[index];
+            const cells = row.map(rosterCell).filter(Boolean);
+            const headers = cells.filter(isNameHeader);
+            if (!headers.length) return false;
+            if (headers.length > 1 || headers.some(label => /姓名$|名称$|^(?:获奖|所属|所在|参赛)|^(?:名字|name)$/i.test(label))) return true;
+            if (cells.some(isRosterField)) return true;
+            const column = row.findIndex(isNameHeader);
+            const kind = headers[0];
+            if (!['学校','班级','校区'].includes(kind)) return false;
+            let matches = 0;
+            for (let i = index + 1; i < Math.min(rows.length, index + 10); i++) {
+                const value = rosterCell(rows[i]?.[column]);
+                if (!value) continue;
+                if (isNameHeader(value) || rosterDisplayKind(value) !== kind) return false;
+                matches++;
+            }
+            return matches >= 2;
+        }
         // 优先使用多列表头，只有明确的名单标题后才跳过单列表头。
         function findTableHeader(rows, start) {
             let fallback = null;
-            const titled = rosterTitle.test(rosterCell(rows[start]?.find(cell => rosterCell(cell))));
+            const firstCells = rows[start]?.filter(cell => rosterCell(cell)) || [];
+            const titled = firstCells.length === 1 && rosterTitle.test(rosterCell(firstCells[0]));
             for (let i = start; i < Math.min(rows.length, start + 10); i++) {
                 const row = rows[i] || [];
                 const filled = row.filter(cell => String(cell ?? '').trim()).length;
+                if (filled > 1) return isRosterHeaderRow(rows, i) ? { row: i } : fallback;
                 if (row.some(isNameHeader)) {
-                    if (filled > 1 || titled) return { row: i };
+                    if (titled) return { row: i };
                     if (i === start) fallback = { row: i };
                 }
-                if (filled > 1) break;
                 if (i > start && filled && (fallback || titled)) break;
             }
             return fallback;
@@ -9272,9 +9468,10 @@ input:focus, select:focus, textarea:focus {
         function parseRosterText(text) {
             let raw = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
             const originalText = raw;
-            const lines = raw.trimStart().split('\n', 2);
-            if (rosterTitle.test(lines[0].trim()) && isNameHeader(lines[1])) {
-                raw = raw.trimStart().slice(lines[0].length + 1);
+            const firstLine = raw.trimStart().split('\n', 1)[0];
+            if (!/[\t,;，；]/.test(firstLine) && rosterTitle.test(firstLine.trim())) {
+                const rest = raw.trimStart().slice(firstLine.length + 1).trimStart();
+                if (isNameHeader(rest.split('\n', 1)[0])) raw = rest;
             }
             const sample = raw.trimStart().split('\n', 10);
             const first = sample[0] || '';
@@ -9285,7 +9482,9 @@ input:focus, select:focus, textarea:focus {
                 sample.some(line => /[,;，；]/.test(line) && line.split(/[,;，；]/).some(cell => isNameHeader(cell.trim().replace(/^"|"$/g, ''))))) {
                 const rows = csvNameRows(originalText.trimStart());
                 const heading = findTableHeader(rows, 0);
-                if (heading && rows[heading.row].length > 1) return parseTableNames(rows);
+                // 分类值虽不足以判定表头，仍应允许按列粘贴，保留第一行。
+                const firstRow = rows[heading?.row ?? 0];
+                if (firstRow?.length > 1 && firstRow.some(isNameHeader)) return parseTableNames(rows);
                 if (/^sep=[,;\t]\s*$/i.test(first)) return parseTableNames(rows);
             }
             // 单列同时提供识别结果和保留标题的全部内容。
@@ -9396,7 +9595,6 @@ input:focus, select:focus, textarea:focus {
             const heading = findTableHeader(rows, first);
             const labels = heading ? rows[heading.row].map(rosterCell) : [];
             const start = heading ? heading.row + 1 : first;
-            const metadata = /^(?:序号|编号|学号|工号|性别|年龄|日期|出生日期|成绩|电话|手机号|邮箱|备注|id|no\.?|date|notes?)$/i;
             const samples = new Map(), totals = new Map();
             const displayKinds = labels.map(label => personalHeader.test(label) ? new Set() : null);
             let numbered = true, count = 0, numberCol;
@@ -9421,7 +9619,7 @@ input:focus, select:focus, textarea:focus {
             const columns = [...samples.keys()].sort((a,b) => a-b);
             const indexed = numberCol === columns[0] && !labels[numberCol] && numbered && count > 1 && columns.length > 1 &&
                 columns.slice(1).some(col => samples.get(col).some(value => !/^\d+$/.test(value)));
-            const candidates = columns.filter(col => !metadata.test(labels[col] || '') && !(indexed && col === numberCol));
+            const candidates = columns.filter(col => !rosterMetadata.test(labels[col] || '') && !(indexed && col === numberCol));
             const part = {rows, physical, start, labels, candidates, totals, samples, displayKinds};
             return batch ? part : mergedRoster([part]);
         }
@@ -9623,7 +9821,7 @@ input:focus, select:focus, textarea:focus {
             const key = currentCardKey();
             const previous = cardOverrides.get(key);
             if (!editableCardKey(key)) {
-                releaseCurrentOverride(key);
+                if (releaseCurrentOverride(key) && changes.color != null) fitCurrentSyncedPosition();
                 // 其他独立奖状保留原样式。
                 const shared=textStyleFor();
                 for (const [id,item] of cardOverrides) {
@@ -9700,6 +9898,7 @@ input:focus, select:focus, textarea:focus {
             if (!cardOverrides.delete(key)) return;
             playPreviewKeyPress(document.getElementById('previewCardReset'));
             positionEditKey = null;
+            fitCurrentSyncedPosition();
             lastLoggedPosition = null;
             refreshText();
             scheduleDraftSave();
@@ -10178,6 +10377,7 @@ input:focus, select:focus, textarea:focus {
             if (dom.nameText.value !== serialized) dom.nameText.value = serialized;
             loggedNamesText = dom.nameText.value;
             _cacheRaw = null;
+            fitRosterPositions();
             updatePreviewNav();
             refreshText();
             scheduleDraftSave();
@@ -10798,18 +10998,25 @@ window.addEventListener("blur", endDrag);
             const blob = await archive.generateAsync(() => {
                 if (signal?.aborted) throw new DOMException('生成已停止', 'AbortError');
             });
+            const savePart = data => accessExportParts('readwrite', store => {
+                store.put({ blob: data, created: Date.now() }, key);
+                if (!parts.length) {
+                    const expired = store.index('created').openKeyCursor(IDBKeyRange.upperBound(Date.now() - 86400000));
+                    expired.onsuccess = () => {
+                        const cursor = expired.result;
+                        if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); }
+                    };
+                }
+            });
             try {
-                await accessExportParts('readwrite', store => {
-                    if (!parts.length) {
-                        const expired = store.index('created').openKeyCursor(IDBKeyRange.upperBound(Date.now() - 86400000));
-                        expired.onsuccess = () => {
-                            const cursor = expired.result;
-                            if (cursor) { store.delete(cursor.primaryKey); cursor.continue(); }
-                        };
-                    }
-                    store.put({ blob, created: Date.now() }, key);
+                await savePart(blob).catch(async error => {
+                    if (!rejectsStoredBlob(error)) throw error;
+                    const bytes = await blob.arrayBuffer();
+                    if (signal?.aborted) throw new DOMException('生成已停止', 'AbortError');
+                    await savePart(bytes);
                 });
-            } catch {
+            } catch (error) {
+                if (error?.name === 'AbortError' && signal?.aborted) throw error;
                 throw new Error('浏览器暂时无法保存分包。请释放可用空间，或减少本批名单后重试');
             }
             parts.push({ key, count: archive._order.length });
@@ -10827,7 +11034,7 @@ window.addEventListener("blur", endDrag);
         }
 
         // 直接编码 Blob，避免把每张图先转成 Base64 再解码。
-        async function renderCard(index, name, opt, ctx) {
+        async function renderCard(index, name, opt, ctx, outputNumber, sheetNumber, rosterNumber) {
             ctx.clearRect(0, 0, opt.template.width, opt.template.height);
             ctx.drawImage(opt.template, 0, 0);
             fillJpegBackground(ctx, opt.type);
@@ -10852,7 +11059,11 @@ window.addEventListener("blur", endDrag);
                     reject(error);
                 }
             });
-            if (!image?.size) throw new Error('第 ' + (index + 1) + ' 张（' + name + '）渲染失败，建议换尺寸更小的模板');
+            if (!image?.size) {
+                // index 只用来读取本批样式。报错按整个生成任务编号。
+                const source = sheetNumber ? '模板 ' + sheetNumber + '，名单第 ' + rosterNumber + ' 条，' : '';
+                throw new Error('第 ' + outputNumber + ' 张（' + source + name + '）渲染失败，建议换尺寸更小的模板');
+            }
             if (image.type !== mime) {
                 const label = '不支持导出 ' + opt.type.toUpperCase();
                 const error = new Error('当前浏览器' + label + '，请在导出设置中更换格式');
@@ -10871,7 +11082,8 @@ window.addEventListener("blur", endDrag);
                 .join('').replace(/[.\s]+$/, '').trim() || '未命名';
             if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\s*\.|$)/i.test(base)) base = '_' + base;
             var name = base;
-            const fileKey = value => value.normalize('NFC').toLowerCase().normalize('NFC');
+            // 同时合并 σ、ς 等小写不同但大写相同的字符，保留实际文件名的写法。
+            const fileKey = value => value.normalize('NFC').toLowerCase().toUpperCase().normalize('NFC');
             // 同名记录从上次的后缀继续，避免大量重复名称反复扫描。
             const key = fileKey(base);
             let seq = used[key] || 0;
@@ -10942,6 +11154,7 @@ window.addEventListener("blur", endDrag);
             }
             var list = readGenerationNames();
             if (!list) return;
+            finishRosterEdit();
 
             const blocked = exportSizeIssue(sheets, template, templateFile);
             if (blocked) {
@@ -10977,7 +11190,7 @@ window.addEventListener("blur", endDrag);
             StatusBar.setProgress('0 / ' + total);
 
             const parts = [];
-            const batchKey = newDraftOwner();
+            const batchKey = newDraftId();
             let keptParts = false;
             let outputCanvas, decoded;
             try {
@@ -11024,7 +11237,8 @@ window.addEventListener("blur", endDrag);
                             if (signal?.aborted) throw new DOMException('生成已停止', 'AbortError');
                             const name = list[start + index].trim();
                             const fileName = deck ? paths[index] + '/' + templateStems[t] : uniqueFileName(name,used);
-                            const image = await renderCard(index, name, current, outputContext);
+                            const image = await renderCard(index, name, current, outputContext,
+                                done + 1, deck ? t + 1 : null, start + index + 1);
                             if (image.size > partByteLimit) throw new Error('第 ' + (done + 1) + ' 张奖状文件超过单包上限，请更换导出格式或降低画质');
                             if (encodedBytes + image.size > partByteLimit || archive._order.length >= 60000) {
                                 await flushPart();
@@ -11165,6 +11379,7 @@ window.addEventListener("blur", endDrag);
                 StatusBar.setProgress((index + 1) + ' / ' + total + ' 包');
                 const saved = await accessExportParts('readonly', store => store.get(part.key));
                 if (signal?.aborted) return false;
+                if (saved?.blob instanceof ArrayBuffer) saved.blob = new Blob([saved.blob], { type: 'application/zip' });
                 if (!(saved?.blob instanceof Blob)) throw new Error('第 ' + (index + 1) + ' 包已被浏览器清理，请重新生成');
                 const filename = '奖状_' + day + '_' + (index + 1) + '-' + total + '.zip';
                 if (!downloadBlob(saved.blob, filename)) throw new Error('第 ' + (index + 1) + ' 包下载未启动，请点击「下载」重试');
@@ -11278,10 +11493,13 @@ window.addEventListener("blur", endDrag);
         // ====================== 事件监听与初始化 ======================
         let loggedNamesText = dom.nameText.value;
         let loggedFontSize;
-        dom.nameText.addEventListener("input", () => {
+        dom.nameText.addEventListener("input", event => {
             cancelNamesImportForEdit();
             _cacheRaw = null;
             syncPreviewIndexFromCaret();   // 打字时光标所在行 = 当前预览的名字
+            // 输入法组字时不移动模板。大名单在提交编辑时统一测量，避免逐键扫描。
+            rosterFitPending = sheets.some(slot => slot.syncedAxes);
+            if (rosterFitPending && !event.isComposing && cardKeys.length <= BATCH_NOTICE) fitRosterPositions();
             refreshText();
             scheduleDraftSave();
         });
@@ -11372,6 +11590,7 @@ window.addEventListener("blur", endDrag);
             syncPreviewIndexFromCaret();
             var info = parsedPreviewNames();
             loggedNamesText = dom.nameText.value;
+            fitRosterPositions();
             refreshText();
             scheduleDraftSave();
             StatusManager.log('从剪贴板粘贴了 ' + items.length + ' 条记录，当前可生成 ' + info.names.length * (sheets.length || 1) + ' 张奖状。', 'success');
@@ -11379,6 +11598,7 @@ window.addEventListener("blur", endDrag);
         }
 
         dom.nameText.addEventListener('change', () => {
+            finishRosterEdit();
             if (dom.nameText.value === loggedNamesText) return;
             loggedNamesText = dom.nameText.value;
             const parsed = parsedPreviewNames();
@@ -11420,6 +11640,7 @@ window.addEventListener("blur", endDrag);
                 StatusManager.log('字号范围为 1–4096 px，当前使用 ' + dom.fontSize.value + ' px', 'warning');
             }
             setEditableFontSize(size);
+            if (!editableCardKey()) fitCurrentSyncedPosition();
             refreshText();
             saveSettings();
             if (size === loggedFontSize) return;
@@ -12190,14 +12411,26 @@ window.addEventListener("blur", endDrag);
             };
         }
 
-        function assistantCommit(state, restoredSheets, explicitView = false) {
+        function fitAssistantStyles(history) {
+            const slots = new Set();
+            for (const change of history) {
+                const rejoined = change.group === 'card' && change.after === undefined;
+                if (!rejoined && !(change.group === 'shared' && ['fontSize','family','bold','italic'].includes(change.field))) continue;
+                const slot = sheets[change.sheet - 1];
+                if (slot?.syncedAxes) slots.add(slot);
+            }
+            if (slots.size) fitSyncedPositions([...slots], history);
+        }
+
+        function assistantCommit(state, restoredSheets, explicitView = false, history) {
             // 小助手指定模板或撤销时不翻页。仅在当前张获得或失去独立设置时同步模式，
             // 避免改动其他奖状时重新打开用户刚关闭的单独调整。
             const oldKey = currentCardKey();
             const wasAdjusted = hasIndividualEdit(cardOverrides.get(oldKey));
             const restoredMulti = cardKeys.length === 1 && state.keys.length > 1;
             const shared = state.shared;
-            if (dom.nameText.value !== state.raw) {
+            const rosterChanged = dom.nameText.value !== state.raw;
+            if (rosterChanged) {
                 cancelNamesImportForEdit();
                 dom.nameText.value = loggedNamesText = state.raw;
             }
@@ -12234,6 +12467,14 @@ window.addEventListener("blur", endDrag);
             if (state.theme.color !== currentTheme.color || state.theme.mode !== currentTheme.mode) {
                 setTheme(state.theme.color, state.theme.mode);
             }
+            if (rosterChanged) {
+                rosterFitPending = false;
+                fitSyncedPositions(sheets, history);
+            } else if (history) fitAssistantStyles(history);
+            else if (restoredSheets) {
+                const affected = sheets.filter((_, i) => i === sheetIndex || restoredSheets.has(i));
+                fitSyncedPositions(affected);
+            }
             refreshText();
             saveSettings();
             flushDraftSave();
@@ -12255,7 +12496,11 @@ window.addEventListener("blur", endDrag);
                     if (previous[field] === next[field] || live[field] === next[field]) continue;
                     if (next[field] === undefined) delete result[field];
                     else result[field] = next[field];
-                    changes.push({ group, key, field, before: live[field], after: next[field] });
+                    const change = { group, key, field, before: live[field], after: next[field] };
+                    if (group === 'card' && live[field] === undefined && next[field] !== undefined &&
+                        hasIndividualEdit(live) && next[field] === current.shared[field] &&
+                        planned.shared[field] !== current.shared[field]) change.protectedValue = true;
+                    changes.push(change);
                 }
                 return result;
             };
@@ -12301,7 +12546,7 @@ window.addEventListener("blur", endDrag);
             }));
         }
 
-        function commitSheetStates(states) {
+        function commitSheetStates(states, history) {
             for (const [index,state] of states) {
                 if (index!==sheetIndex) {
                     sheets[index].shared=state.shared;
@@ -12311,8 +12556,11 @@ window.addEventListener("blur", endDrag);
             const active=states.get(sheetIndex);
             if (active) {
                 const live=assistantSnapshot();
-                assistantCommit({...live,shared:{...live.shared,...active.shared},overrides:active.overrides});
-            } else saveSettings();
+                assistantCommit({...live,shared:{...live.shared,...active.shared},overrides:active.overrides}, null, false, history);
+            } else {
+                fitAssistantStyles(history);
+                saveSettings();
+            }
         }
 
         function tagChanges(changes,index) {
@@ -12371,7 +12619,7 @@ window.addEventListener("blur", endDrag);
                     changes.push(...tagChanges(diff.changes,i));
                     if (diff.changes.length) states.set(i,diff.state);
                 }
-                if (states.size) commitSheetStates(states);
+                if (states.size) commitSheetStates(states, changes);
                 text=states.size ? '已调整模板 '+[...states.keys()].map(i=>i+1).join('、')+' 的'+
                     (scope==='shared'?'统一设置':scope==='all'?'全部记录':'指定记录') : '本次未作更改';
             } else {
@@ -12401,30 +12649,71 @@ window.addEventListener("blur", endDrag);
                 fields.some(field => !['x', 'y', 'family', 'fontSize', 'color', 'bold', 'italic', 'imgType', 'quality', 'mode'].includes(field)))) {
                 throw new Error('无法识别要撤销的设置');
             }
+            // 查找历史和执行撤销共用范围，避免被更晚的其他字段或其他奖状挡住。
+            const matches = change => {
+                if (change.undone || (change.superseded && action.turn === undefined)) return false;
+                if (selected && !selected.includes(change.sheet ?? sheetIndex+1)) return false;
+                if (currentKey && (change.group !== 'card' || change.key !== currentKey)) return false;
+                const field = ({autoX:'x',autoY:'y',autoSize:'fontSize'})[change.field] ?? change.field;
+                return !fields || fields.includes(field);
+            };
+            // 名单删除或同名数量变化时，暂存的单张样式只能随名单一起恢复。
+            // 从新到旧检查，避免较早的样式操作落到已改换身份的同名记录上。
+            const keysBeforeUndo = new Set(state.keys);
+            const blockedKeys = new Set();
+            const available = history => {
+                // 一轮可能多次改名单。整轮撤销只需核对最终名单，中间状态不应阻止恢复。
+                const pendingRoster = change => change.group === 'names' && !change.undone;
+                const last = history.findLast(batch => batch.changes.some(pendingRoster))
+                    ?.changes.findLast(pendingRoster);
+                if (last && matches(last) && last.after === state.raw) return true;
+                if (last) for (const batch of history) {
+                    const roster = batch.changes.find(pendingRoster);
+                    if (!roster) continue;
+                    const removed = batch.changes.filter(change => change.group === 'card' && change.after === undefined);
+                    if (!removed.length) continue;
+                    const before = keyedNames(parseNames(roster.before).names).counts;
+                    const after = keyedNames(parseNames(roster.after).names).counts;
+                    for (const {key} of removed) {
+                        const [name] = JSON.parse(key);
+                        if (before.get(name) !== after.get(name)) blockedKeys.add(key);
+                    }
+                }
+                return history.some(batch => batch.changes.some(change => !change.protectedValue && matches(change) &&
+                    (change.group !== 'card' || (keysBeforeUndo.has(change.key) && !blockedKeys.has(change.key)))));
+            };
+            if (typeof batches === 'function') batches = batches(available);
             // 同一项多次调整时，撤销回到这次任务第一次修改之前。
             const latest = new Map();
             for (const batch of batches) {
                 if (batch.templateVersion !== sheetSetId) continue;
+                // 兼容已保存的历史。统一修改会把独立奖状继承的旧值写成显式值。
+                const inherited = new Map();
                 for (const change of batch.changes) {
+                    if (change.group !== 'shared') continue;
+                    const id = (change.sheet ?? sheetIndex+1) + '/' + change.field;
+                    if (!inherited.has(id)) inherited.set(id, change.before);
+                }
+                for (const change of batch.changes) {
+                    if (!matches(change) || (change.group === 'card' && blockedKeys.has(change.key))) continue;
                     const sheet=change.sheet ?? sheetIndex+1;
-                    if (selected && !selected.includes(sheet)) continue;
-                    if (change.undone || currentKey && (change.group !== 'card' || change.key !== currentKey) ||
-                        fields && !fields.includes(({autoX:'x',autoY:'y',autoSize:'fontSize'})[change.field] ?? change.field)) continue;
                     const id = JSON.stringify([sheet,change.group, change.key, change.field]);
                     const previous = latest.get(id);
+                    const protectedValue = change.protectedValue ?? (change.group === 'card' && change.before === undefined &&
+                        change.after !== undefined && inherited.get(sheet + '/' + change.field) === change.after);
                     latest.set(id, previous
-                        ? { change: { ...change, before: previous.change.before }, records: [...previous.records, change] }
-                        : { change, records: [change] });
+                        ? { change: { ...change, before: previous.change.before }, records: [...previous.records, change], protectedValue:previous.protectedValue }
+                        : { change, records: [change], protectedValue });
                 }
             }
             let restored = 0, skipped = 0;
             const restoredRecords = [];
+            const superseded = [];
             if (!latest.size) return { text: '当前对话中未找到对应的撤销记录', warning: true };
             // 名单先恢复，随后按稳定的奖状标识恢复单张设置。
-            const keysBeforeUndo = new Set(state.keys);
             for (const { change, records } of latest.values()) {
                 if (change.group !== 'names') continue;
-                if (state.raw!==change.after) { skipped++; continue; }
+                if (state.raw!==change.after) { skipped++; superseded.push(...records); continue; }
                 state.raw = change.before;
                 state.names = parseNames(state.raw).names;
                 state.keys = keyedNames(state.names).keys;
@@ -12432,8 +12721,10 @@ window.addEventListener("blur", endDrag);
                 restored++;
             }
             const validKeys = new Set(state.keys);
-            for (const { change, records } of latest.values()) {
-                if (change.group === 'names') continue;
+            // 先还原统一值，再判断能否安全解除独立保护。手动修改过的轴可能已跳过撤销。
+            const changes = [...latest.values()].filter(item => item.change.group !== 'names');
+            changes.sort((a,b) => Number(a.change.group === 'card') - Number(b.change.group === 'card'));
+            for (const { change, records, protectedValue } of changes) {
                 const { group, key, field, before } = change;
                 if (group === 'card' && !validKeys.has(key)) {
                     // 本次撤销名单时移除的新增记录，其单张设置也已随名单一起撤销。
@@ -12443,12 +12734,18 @@ window.addEventListener("blur", endDrag);
                 }
                 const i=(change.sheet || sheetIndex+1)-1;
                 const dest=i===sheetIndex ? state : snapshots[i];
-                if (!dest) { skipped++; continue; }
+                if (!dest) { skipped++; superseded.push(...records); continue; }
                 const values = group === 'card' ? { ...dest.overrides.get(key) } : dest[group];
-                if (!values || values[field]!==change.after) { skipped++; continue; }
+                if (!values || values[field]!==change.after) { skipped++; superseded.push(...records); continue; }
+                const restoreValue = protectedValue && dest.shared[field] !== records[0].after
+                    ? records[0].after : before;
+                if (protectedValue && restoreValue === values[field]) continue;
+                if (change.synced && sheets[i]?.syncedAxes?.[field] === change.after) {
+                    sheets[i].syncedAxes[field] = before;
+                }
                 if (i!==sheetIndex) affected.set(i,dest);
-                if (before === undefined) delete values[field];
-                else values[field] = before;
+                if (restoreValue === undefined) delete values[field];
+                else values[field] = restoreValue;
                 if (group === 'card') {
                     if (Object.keys(values).length) dest.overrides.set(key, values);
                     else dest.overrides.delete(key);
@@ -12460,7 +12757,10 @@ window.addEventListener("blur", endDrag);
                 assistantCommit(state,affected);
                 for (const record of restoredRecords) record.undone = true;
             }
+            // 手动覆盖的记录不算已撤销。后续默认撤销继续向前，指定轮次仍会核对现值。
+            for (const record of superseded) record.superseded = true;
             const details = [];
+            if (!restored && !skipped) return {text:'本次没有可撤销的独立调整，已保留原设置。', changed:false, warning:true};
             if (restored) details.push('已撤销小助手的 ' + restored + ' 项调整');
             if (skipped) details.push('有 ' + skipped + ' 项已被重新编辑或不在当前名单中，已跳过');
             return { text: details.join('，'), warning: skipped > 0, changed: restored > 0 };
@@ -13552,7 +13852,7 @@ window.addEventListener("blur", endDrag);
             }
             const changedView = current.index !== merged.state.index || current.editKey !== merged.state.editKey;
             if (merged.changes.length || changedView) {
-                assistantCommit(merged.state, null, moveView);
+                assistantCommit(merged.state, null, moveView, historyChanges);
                 if (positionEditKey !== current.editKey && previewIndex === context.baseline.index) moveView = true;
             }
             if (actions.some(action => action.op === 'align')) lastAlignedTemplateLine = { version: templateVersion, number: alignedLine };
@@ -14766,7 +15066,7 @@ function readAssistantHistory(action, priorCount, version) {
     for (let i = priorCount - 1; i >= 0; i--) {
         const turn = chatHistory[i];
         const changes = turn.workspaceBatches.filter(batch => batch.templateVersion === version)
-            .flatMap(batch => batch.changes).filter(change => !change.undone &&
+            .flatMap(batch => batch.changes).filter(change => !change.undone && !change.superseded && !change.protectedValue &&
                 (action.sheet==null || action.sheet==='all' || action.sheet===change.sheet));
         if (editsOnly && !changes.length) continue;
         if (terms.length) {
@@ -15371,19 +15671,57 @@ function workspaceActionSignature(actions) {
         ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
 }
 
-function workspaceBatchesFor(action, turn) {
+function workspaceBatchesFor(action, turn, available) {
     const version = window.certgenWorkspace.historyVersion();
-    const sheet=action.sheet==='current' ? window.certgenWorkspace.context(false,false).data.template?.number : action.sheet;
-    const available = candidate => candidate.workspaceBatches.some(batch =>
-        batch.templateVersion === version && batch.changes.some(change => !change.undone &&
-            (sheet==null || sheet==='all' || change.sheet===sheet)));
-    if (action.turn !== undefined) {
-        if (!Number.isInteger(action.turn) || action.turn < 1 || action.turn > chatHistory.length ||
-            chatHistory[action.turn - 1] === turn) throw new Error('历史操作编号无效');
-        return chatHistory[action.turn - 1].workspaceBatches;
+    const requested = action.turn;
+    if (requested !== undefined && (!Number.isInteger(requested) || requested < 1 ||
+        requested > chatHistory.length || chatHistory[requested - 1] === turn)) throw new Error('历史操作编号无效');
+    // 即使指定了轮次，也要检查其后的名单变更。每轮先检查全部批次再决定能否撤销。
+    const inspect = candidate => available(candidate.workspaceBatches.filter(batch => batch.templateVersion === version));
+    if (inspect(turn) && requested === undefined) return turn.workspaceBatches;
+    for (let i = chatHistory.length - 1; i >= 0; i--) {
+        const candidate = chatHistory[i];
+        if (candidate === turn) continue;
+        const found = inspect(candidate);
+        if (requested === undefined ? found : i + 1 === requested) return candidate.workspaceBatches;
     }
-    if (available(turn)) return turn.workspaceBatches;
-    return chatHistory.findLast(candidate => candidate !== turn && available(candidate))?.workspaceBatches ?? [];
+    return [];
+}
+
+// 仅用于决定如何展示回复。实际执行仍由工作台工具负责。
+function requestsWorkspaceWrite(text) {
+    const request = text.trim();
+    // 先分清“询问操作方法”和“委托执行”，不依赖用户输入问号。
+    const delegate = /(?:帮我|给我|替我|直接|现在就|马上)(?:把|将|生成|导出|下载|调|改|切换|制作|批量|设置|撤销|删除|移动|加粗|居中|自适应)/u.test(request);
+    if (/(?:想知道|想了解|流程|用法|操作指南|介绍|说明一下|告诉我|请教|帮我理解|讲解|什么|哪些|哪种|怎样|如何|怎么|为什么|哪里|哪儿|教程|解释|原理|建议|教我|合适|多少|区别|步骤|方法|不要操作|不要修改|只问|只检查)/u.test(request)) return false;
+    if (!delegate && /(?:支持|可不可以|能不能|是否|能否|可以不可以|请问|可否|有没有|能做|可用|能用)/u.test(request)) return false;
+    if (/(?:失败|报错|出错|无法|不了|没反应|没成功|问题|原因|故障|排查|文案|措辞|写一段|写一份)/u.test(request)) return false;
+    const command = /^(?:请|麻烦|帮我|给我|把|将|直接|一键|能否帮我|可以帮我)/u.test(request);
+    if (!command && !delegate && /[?？]|(?:吗|呢|没有|了吗)$/u.test(request)) return false;
+    const object = /奖状|证书|名单|模板|字号|字体|字色|文字|坐标|位置|行距|对齐|预览|图片|画质|导出格式|主题|第.{1,5}张/u.test(request);
+    const edit = /改[为成到下]|修改|更改|调[整大小到成高低]|设置?[为成到]|移动|[上下左右]移|挪|放大|缩小|居中|加粗|倾斜|切换|恢复|取消|重置|撤销|删除|清空|替换|添加|追加|换成|自适应/u;
+    if (object && (edit.test(request) || /生成|制作|下载|导出|打包|保存/u.test(request))) return true;
+    return /^(?:请|麻烦|帮我|给我|直接|一键|全部|批量|\s)*(?:生成|下载|导出|打包|撤销|自适应|居中|加粗)(?:一下|全部|上一[步批]|当前|所有|并下载|[。！!、，,\s])*$/u.test(request);
+}
+
+// 逐句检查，问句和教程不应掩盖同一条回复里单独出现的执行声明。
+function claimsWorkspaceAction(answer) {
+    const action = '调整|修改|切换|更改|生成|制作|导出|下载|打包|设置|移动|保存|居中|撤销|加粗|删除|恢复|更新|处理|完成|改为|设为|改成|调成|调大|调小|调到|放大|缩小';
+    const subject = '(?:所有|全部|这些|本次|你的|您的|这|该)?(?:[共第]?[0-9一二三四五六七八九十]+[张份个批套]?)?(?:奖状|证书|图片|文件|压缩包|名单|模板|文字|字号|字体|位置|下载|生成|导出|操作|任务|设置)';
+    const description = new RegExp(`(?:已经?)?(?:${action})(?:好|成功|完毕|完成|过)?的`, 'gu');
+    const reported = new RegExp(`^(?:我|系统|软件|${subject})? *(?:都|也|均)?(?:已|帮你|为你|帮您|为您).{0,32}?(?:${action})(?!的)`, 'u');
+    const result = new RegExp(`^(?:我|系统|软件|${subject})? *(?:都|也|均)?(?:已(?:经)?)?(?:${action})(?:成功|完毕|完成|好了|好啦|完了|结束)`, 'u');
+    for (const clause of answer.replace(/[？?]/g, '$&\n').split(/[。！!，,；;：:\n]/u)) {
+        const text = clause.replace(/[*_`]/g, '').replace(/^[\s✅✔✓✦-]+/u,'').trim();
+        if (!text || /[？?]$|(?:吗|么|了没|没有|是否|能否|如何|怎么|怎样|为什么)$/.test(text)) continue;
+        if (/^(?:如果|若|当|假如|请|可以|如何|怎么|怎样|为什么|是否|尚未|还没)/.test(text) ||
+            /(?:之后|以后|后|时|的话)(?:$|就|再|可|请|应|才|会|点)/.test(text)) continue;
+        const statement = text.replace(description, '');
+        if (reported.test(statement) || result.test(statement) ||
+            /^(?:我(?:已经|已)?(?:帮你|为你)?|已经|已)?(?:处理(?:好|完毕)?|完成|搞定|弄好|改好了|调整好了)(?:了|啦)?$/.test(statement) ||
+            /^(?:done|completed|successfully (?:changed|updated|applied|generated|downloaded))\b/i.test(statement)) return true;
+    }
+    return false;
 }
 
 async function performWorkspaceRequest(config, text, body, turn, onOperate) {
@@ -15462,21 +15800,22 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
                     const answer=visible.text.trim();
                     if (invalidPlan) return incomplete(invalidPlan);
                     if (visible.malformed) return incomplete('模型返回的操作格式不完整，未执行这段指令。请重新描述要改的模板和名单记录。');
-                    // 「已生成的奖状可以下载」中的“已”修饰名词，不能拿它匹配后面的“下载”。
-                    const actionWords = '调整|修改|切换|更改|生成|下载|设置|移动|保存|居中|撤销|加粗|删除|恢复|更新|处理|完成|改为|设为|改成|调成';
-                    const actionClaim = new RegExp(String.raw`(?:^|[。！\n，])\s*(?:好的[，,。\s]*)?(?:我|系统|软件)?(?:已|帮你|为你)(?!经?(?:帮你|为你)?(?:${actionWords})的)[^。！\n，]{0,32}(?:${actionWords})(?!的)`, 'u');
-                    const claim=/^(?:好的[，,。！!\s]*)?(?:我(?:已经|已)?(?:帮你|为你)?|已经|已)?(?:已|已经)?(?:处理(?:好|完毕)?|完成|搞定|弄好|改好了|调整好了)[。！!\s]*$/u.test(answer) ||
-                        actionClaim.test(answer) ||
-                        /^(?:done|completed|successfully (?:changed|updated|applied|generated|downloaded))\b/i.test(answer);
-                    if (!executed && claim && !outcomes.length) {
+                    // 操作回合以实际工具返回为准，避免部分成功时模型追加并未完成的步骤。
+                    const claim = claimsWorkspaceAction(answer);
+                    if (outcomes.length && (operating || warning || claim)) {
+                        return {text:withWorkspaceReport(''),batches,warning,operated:operating};
+                    }
+                    if (!executed && !outcomes.length && claim) {
                         if (readOnly && !warning) return {text:'已查询工作台信息，奖状未修改。',batches,warning:false,operated:false};
                         return incomplete('操作未执行，工作台未更改。请明确操作要求后重试。');
                     }
-                    if (warning && outcomes.length) return incomplete('');
-                    if (claim && outcomes.length) return {text:withWorkspaceReport(''),batches,warning,operated:operating};
-                    if (!tools && !executed && !outcomes.length && !/(?:如何|怎么|怎样|为什么|哪里|哪儿)/u.test(text) &&
-                        /(?:帮我|请|给我|把|将|改成|调整|下载|生成|切换|移动|居中|撤销)/u.test(text))
-                        return incomplete('此模型未返回有效操作，工作台未改动。'+(claim?'':answer));
+                    if (!executed && !outcomes.length && requestsWorkspaceWrite(text)) {
+                        // 保留明确的追问和前置条件，不将普通模型文本作为执行回执。
+                        const prompt = answer.split(/[。！!\n]+/u).find(line =>
+                            /^(?:请先|请问|请选择|请提供|请上传|请确认|请指定|需要哪|要调整哪|你想|您想|无法|不能|尚未|还没有)/u.test(line.trim()) ||
+                            /^[^，,；;：:？?]+[？?]$/u.test(line.trim()));
+                        return incomplete('操作未执行，工作台未更改。' + (prompt?.trim() || '请明确操作要求后重试。'));
+                    }
                     return {text:withWorkspaceReport(answer)||'模型未返回可显示的回复，请重试',batches,warning,truncated:result.truncated,operated:operating};
                 }
             }
@@ -15653,7 +15992,7 @@ async function performWorkspaceRequest(config, text, body, turn, onOperate) {
                         results.push({ start, total: baseline.names.length, names: baseline.names.slice(start - 1, start - 1 + count) });
                     } else if (action.op === 'undo') {
                         beginWrite();
-                        const undo = workspace.undo(workspaceBatchesFor(action, turn), action, context.baseline);
+                        const undo = workspace.undo(available => workspaceBatchesFor(action, turn, available), action, context.baseline);
                         if (undo.changed && (workspace.reference().baseline.raw !== expectedRoster ||
                             (live.baseline.index === context.baseline.index &&
                             live.baseline.editKey !== workspace.reference().baseline.editKey))) {
