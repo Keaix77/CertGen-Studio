@@ -6481,8 +6481,8 @@ input:focus, select:focus, textarea:focus {
                     </div>
                 </div>
                 <!-- 主题切换组 (v2: 色板 + 明暗) -->
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px;">
-                    <span class="hint" style="font-weight: 600;">界面风格</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 4px;">
+                    <span class="hint" style="font-weight: 600; white-space: nowrap;">界面风格</span>
                     <div style="display: flex; align-items: center; gap: 8px;">
                       <div class="theme-switcher">
                         <button class="theme-btn active" data-theme="base" data-mode="light" data-tip="冰蓝白" aria-label="冰蓝白" data-act-click="theme"><span class="theme-choice-light" aria-hidden="true"></span></button>
@@ -12237,15 +12237,28 @@ window.addEventListener("blur", endDrag);
             if (fn) fn(el, e);
         }
         ['click', 'input', 'change'].forEach(function (evt) { document.addEventListener(evt, runMainAction); });
-        document.querySelector('.control-panel').addEventListener('keydown', event => {
-            if (Dropdown.handleKey(event)) return;
-            if (event.key === 'Escape' && event.target.closest('#colorPickerWrap') &&
-                document.getElementById('colorPickerDrop').classList.contains('open')) {
-                event.preventDefault();
+        document.querySelector('.control-panel').addEventListener('keydown', event => Dropdown.handleKey(event));
+        // Tab 离开控件时收起浮层。菜单内切换焦点、滚动或点击滚动条时保持打开。
+        document.addEventListener('focusin', event => {
+            Dropdown.closeAll(event.target.closest('.custom-select'));
+            if (colorPanel.classList.contains('open') && !colorPanel.parentElement.contains(event.target)) {
                 toggleColorPicker();
-                document.getElementById('colorTrigger').focus();
             }
         });
+        // WebKit 点击按钮后焦点可能仍在 body，按实际展开的浮层处理 Esc。
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+            const menu = document.querySelector('.custom-select.open');
+            const picker = colorPanel.classList.contains('open');
+            if (!menu && !picker) return;
+            const modal = document.querySelector('dialog[open]');
+            if (modal && !modal.contains(menu || colorPanel)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (menu) Dropdown.setOpen(menu, false);
+            else toggleColorPicker();
+            (menu?.querySelector('.custom-select-trigger') || colorTrigger).focus({ preventScroll: true });
+        }, true);
 
         // 小助手的操作与手动操作共用奖状数据。模型只能返回这里声明的操作参数。
         function assistantFonts() {
